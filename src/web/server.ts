@@ -7,13 +7,17 @@ import { emperorService } from '../services/emperor.service.js';
 import { liveTimingService } from '../services/livetiming.service.js';
 import { sessionsService } from '../services/sessions.service.js';
 import { tablesService, type CustomTable } from '../services/tables.service.js';
-import { DASHBOARD_HTML, ACC_COMING_SOON_HTML } from './dashboard.html.js';
+import { DASHBOARD_HTML, ACC_COMING_SOON_HTML, MAINTENANCE_HTML } from './dashboard.html.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 export function startWebServer(discordClient: any = null): http.Server {
-  liveTimingService.start();
+  if (!env.MAINTENANCE_MODE) {
+    liveTimingService.start();
+  } else {
+    console.log('🛠️ Modo mantenimiento activo: polling a Emperor/AssettoHosting deshabilitado.');
+  }
 
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
@@ -50,6 +54,18 @@ export function startWebServer(discordClient: any = null): http.Server {
           res.end('Logo not found');
           return;
         }
+      }
+
+      // 0b. Modo mantenimiento (sin polling ni consultas al servidor de AC)
+      if (env.MAINTENANCE_MODE) {
+        if (pathname.startsWith('/api/')) {
+          res.writeHead(503, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify({ error: 'Live Timing en mantenimiento', maintenance: true }));
+          return;
+        }
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        res.end(req.method === 'HEAD' ? '' : MAINTENANCE_HTML);
+        return;
       }
 
       // 1. Página Principal del Portal Web

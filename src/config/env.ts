@@ -26,6 +26,11 @@ const envSchema = z.object({
     .optional()
     .default('false')
     .transform((val) => val.toLowerCase() === 'true' || val === '1'),
+  MAINTENANCE_MODE: z
+    .string()
+    .optional()
+    .default('false')
+    .transform((val) => val.toLowerCase() === 'true' || val === '1'),
   // Variables opcionales (no obligatorias para el funcionamiento de Live Timing)
   DISCORD_TOKEN: z.string().optional(),
   CLIENT_ID: z.string().optional(),
