@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { env } from '../config/env.js';
 import { emperorV1Client } from '../services/emperor-v1.client.js';
 import { emperorService } from '../services/emperor.service.js';
+import { accResultsService } from '../services/acc-results.service.js';
 import { liveTimingService } from '../services/livetiming.service.js';
 import { sessionsService } from '../services/sessions.service.js';
 import { tablesService, type CustomTable } from '../services/tables.service.js';
@@ -194,6 +195,27 @@ export function startWebServer(discordClient: any = null): http.Server {
         const profile = await emperorService.getDriverProfile(nameQuery);
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
         res.end(JSON.stringify(profile));
+        return;
+      }
+
+      // 4b. Resultados de Assetto Corsa Competizione
+      if (req.method === 'GET' && pathname === '/api/acc/results') {
+        const list = await accResultsService.listResults(false);
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify(list));
+        return;
+      }
+
+      if (req.method === 'GET' && pathname.startsWith('/api/acc/results/')) {
+        const file = decodeURIComponent(pathname.replace('/api/acc/results/', '').trim());
+        const detail = await accResultsService.getResultDetail(file);
+        if (!detail) {
+          res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify({ error: 'Resultado ACC no encontrado' }));
+          return;
+        }
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify(detail));
         return;
       }
 

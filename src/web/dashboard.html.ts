@@ -1757,8 +1757,8 @@ export const ACC_COMING_SOON_HTML = `<!DOCTYPE html>
 
           <a href="/acc" class="cur-page flex items-center gap-2" aria-current="page">
             <span class="font-display font-bold uppercase tracking-wider text-[13.5px]">Assetto Corsa Competizione</span>
-            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-lsa-gold/15 text-lsa-gold border border-lsa-gold/30 uppercase tracking-wide">
-              Próximamente
+            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-lsa-cyan/15 text-lsa-cyan border border-lsa-cyan/30 uppercase tracking-wide">
+              Resultados
             </span>
           </a>
         </nav>
@@ -1775,40 +1775,67 @@ export const ACC_COMING_SOON_HTML = `<!DOCTYPE html>
       </div>
     </header>
 
-    <!-- BANNER EN DESARROLLO -->
-    <main class="max-w-[1200px] mx-auto px-4 sm:px-6 py-16 sm:py-24">
-      <div class="lsa-panel2 cut p-8 sm:p-14 text-center max-w-[800px] mx-auto shadow-2xl relative overflow-hidden">
-        <div class="absolute -right-16 -top-16 w-56 h-56 bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>
-        <div class="absolute -left-16 -bottom-16 w-56 h-56 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none"></div>
-
-        <div class="relative z-10 space-y-5">
-          <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-display italic font-bold uppercase tracking-wider bg-lsa-gold/15 text-lsa-gold border border-lsa-gold/30">
-            <span>MODALIDAD EN DESARROLLO</span>
-          </div>
-
-          <h1 class="font-display italic font-bold text-3xl sm:text-5xl text-white uppercase tracking-wide">
+    <!-- RESULTADOS ACC -->
+    <main class="max-w-[1600px] mx-auto px-4 sm:px-6 py-8 space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <div class="kick mb-1">RESULTADOS OFICIALES</div>
+          <h1 class="font-display italic font-bold text-2xl sm:text-3xl text-white uppercase tracking-wide">
             ASSETTO CORSA <span class="tri-word">COMPETIZIONE</span>
           </h1>
-
-          <p class="text-lsa-ink/90 text-base sm:text-lg max-w-[560px] mx-auto font-sans leading-relaxed">
-            Estamos trabajando en el módulo de telemetría y Live Timing oficial para nuestros campeonatos de <strong>Assetto Corsa Competizione</strong>.
-          </p>
-
-          <p class="text-lsa-mute text-sm max-w-[480px] mx-auto">
-            ¡Próximamente habrán novedades sobre tablas de posiciones en vivo, incidentes y telemetría de carrera!
-          </p>
-
-          <div class="pt-6 flex flex-wrap items-center justify-center gap-4">
-            <a href="/" class="pill">
-              <i data-lucide="arrow-left" class="w-4 h-4"></i>
-              <span>Volver a Assetto Corsa</span>
-            </a>
-            <a href="https://discord.gg/V9hq2EBSA" target="_blank" rel="noopener noreferrer" class="pill ghost">
-              <i data-lucide="message-square" class="w-4 h-4 text-[#5865F2]"></i>
-              <span>Enterarte en Discord</span>
-            </a>
-          </div>
         </div>
+        <div class="flex flex-wrap items-center gap-2" id="acc-filters">
+          <button data-filter="ALL" class="acc-filter-btn px-3 py-1.5 rounded text-xs font-display uppercase tracking-wider bg-lsa-cyan text-slate-950 font-bold">Todas</button>
+          <button data-filter="Race" class="acc-filter-btn px-3 py-1.5 rounded text-xs font-display uppercase tracking-wider bg-lsa-deck2 text-lsa-mute border border-lsa-wire hover:text-white">Carrera</button>
+          <button data-filter="Qualifying" class="acc-filter-btn px-3 py-1.5 rounded text-xs font-display uppercase tracking-wider bg-lsa-deck2 text-lsa-mute border border-lsa-wire hover:text-white">Qualy</button>
+          <button data-filter="Practice" class="acc-filter-btn px-3 py-1.5 rounded text-xs font-display uppercase tracking-wider bg-lsa-deck2 text-lsa-mute border border-lsa-wire hover:text-white">Práctica</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <section class="lg:col-span-4 lsa-panel2 rounded-lg p-4 space-y-3 max-h-[75vh] overflow-y-auto">
+          <div class="flex items-center justify-between border-b border-lsa-wire pb-2">
+            <h2 class="font-display uppercase tracking-wider text-sm font-bold text-white">Sesiones Recientes</h2>
+            <span id="acc-sessions-count" class="text-xs font-mono text-lsa-mute">—</span>
+          </div>
+          <div id="acc-sessions-list" class="space-y-2 text-sm text-lsa-mute">
+            Cargando sesiones de ACC...
+          </div>
+        </section>
+
+        <section class="lg:col-span-8 lsa-panel2 rounded-lg p-4 sm:p-5 space-y-4">
+          <div id="acc-detail-header" class="border-b border-lsa-wire pb-3 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 id="acc-detail-title" class="font-display italic font-bold text-xl text-white uppercase">Selecciona una sesión</h2>
+              <p id="acc-detail-subtitle" class="text-xs text-lsa-mute mt-0.5">Haz clic en cualquier sesión de la izquierda para ver la clasificación.</p>
+            </div>
+            <div id="acc-detail-best" class="hidden text-right font-mono text-xs">
+              <div class="text-lsa-mute uppercase">Vuelta Rápida</div>
+              <div id="acc-detail-best-lap" class="text-lsa-cyan font-bold text-base">—</div>
+              <div id="acc-detail-best-splits" class="text-lsa-mute">—</div>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr class="border-b border-lsa-wire text-lsa-mute font-display uppercase text-[11px] tracking-wider">
+                  <th class="py-2 pr-2">#</th>
+                  <th class="py-2 pr-3">Piloto</th>
+                  <th class="py-2 pr-3">Auto</th>
+                  <th class="py-2 pr-3 text-right">Vueltas</th>
+                  <th class="py-2 pr-3 text-right">Mejor</th>
+                  <th class="py-2 pr-3 text-right hidden md:table-cell">S1 / S2 / S3</th>
+                  <th class="py-2 pr-3 text-right">Gap</th>
+                  <th class="py-2 text-right">Vál/Inv</th>
+                </tr>
+              </thead>
+              <tbody id="acc-standings-body" class="divide-y divide-lsa-wire/60 font-mono text-xs">
+                <tr><td colspan="8" class="py-8 text-center text-lsa-mute font-sans">Sin datos seleccionados</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
       </div>
     </main>
   </div>
@@ -1840,6 +1867,119 @@ export const ACC_COMING_SOON_HTML = `<!DOCTYPE html>
 
   <script>
     if (window.lucide) lucide.createIcons();
+
+    let accAllSessions = [];
+    let accActiveFilter = 'ALL';
+    let accSelectedFile = '';
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    function renderSessionList() {
+      const listEl = document.getElementById('acc-sessions-list');
+      const countEl = document.getElementById('acc-sessions-count');
+      const filtered = accActiveFilter === 'ALL'
+        ? accAllSessions
+        : accAllSessions.filter((s) => (s.sessionType || '').toLowerCase() === accActiveFilter.toLowerCase());
+
+      countEl.textContent = filtered.length + ' sesiones';
+      if (filtered.length === 0) {
+        listEl.innerHTML = '<div class="py-6 text-center text-lsa-mute">No hay sesiones para este filtro.</div>';
+        return;
+      }
+
+      listEl.innerHTML = filtered.map((s) => {
+        const active = s.filename === accSelectedFile;
+        const badgeColor = s.sessionType === 'Race'
+          ? 'bg-lsa-red/20 text-lsa-red border-lsa-red/40'
+          : s.sessionType === 'Qualifying'
+            ? 'bg-lsa-gold/20 text-lsa-gold border-lsa-gold/40'
+            : 'bg-lsa-cyan/20 text-lsa-cyan border-lsa-cyan/40';
+        return \`
+          <button onclick="loadAccDetail('\${escapeHtml(s.filename)}')" class="w-full text-left p-3 rounded border transition-all \${active ? 'bg-lsa-night border-lsa-cyan shadow-lg' : 'bg-[#090F1C] border-lsa-wire hover:border-lsa-mute'}">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-display font-bold text-white uppercase text-sm">\${escapeHtml(s.trackName)}</span>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded border uppercase \${badgeColor}">\${escapeHtml(s.sessionType)}</span>
+            </div>
+            <div class="text-[11px] text-lsa-mute truncate mt-1">\${escapeHtml(s.serverName)}</div>
+            <div class="flex items-center justify-between text-[11px] font-mono text-lsa-mute mt-1.5">
+              <span>\${escapeHtml(s.dateFormatted)}</span>
+              <span>\${s.cars} autos \${s.wet ? '🌧️' : ''}</span>
+            </div>
+          </button>
+        \`;
+      }).join('');
+    }
+
+    async function loadAccDetail(filename) {
+      accSelectedFile = filename;
+      renderSessionList();
+      const tbody = document.getElementById('acc-standings-body');
+      tbody.innerHTML = '<tr><td colspan="8" class="py-8 text-center text-lsa-mute font-sans">Cargando clasificación...</td></tr>';
+
+      try {
+        const resp = await fetch('/api/acc/results/' + encodeURIComponent(filename));
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const detail = await resp.json();
+
+        document.getElementById('acc-detail-title').textContent = (detail.track || '').toUpperCase() + ' — ' + (detail.sessionType || '');
+        document.getElementById('acc-detail-subtitle').textContent = detail.serverName + ' • ' + detail.totalLaps + ' vueltas totales' + (detail.isWet ? ' • Pista húmeda' : '');
+        const bestBox = document.getElementById('acc-detail-best');
+        bestBox.classList.remove('hidden');
+        document.getElementById('acc-detail-best-lap').textContent = detail.bestLapFormatted || '—';
+        document.getElementById('acc-detail-best-splits').textContent = (detail.bestSplitsFormatted || []).join(' / ');
+
+        if (!detail.standings || detail.standings.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="8" class="py-8 text-center text-lsa-mute font-sans">Sin vueltas registradas en esta sesión.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = detail.standings.map((r) => \`
+          <tr class="hover:bg-white/[0.03]">
+            <td class="py-2.5 pr-2 font-bold \${r.position === 1 ? 'text-lsa-gold' : 'text-white'}">\${r.position}</td>
+            <td class="py-2.5 pr-3 font-sans">
+              <div class="font-semibold text-white">\${escapeHtml(r.driverName)}</div>
+              <div class="text-[11px] text-lsa-mute">#\${r.raceNumber} \${r.teamName ? '• ' + escapeHtml(r.teamName) : ''}</div>
+            </td>
+            <td class="py-2.5 pr-3 font-sans text-lsa-ink/90">\${escapeHtml(r.carModel)}</td>
+            <td class="py-2.5 pr-3 text-right text-white">\${r.lapCount}</td>
+            <td class="py-2.5 pr-3 text-right font-bold \${r.bestLapFormatted === detail.bestLapFormatted ? 'text-purple-400' : 'text-lsa-cyan'}">\${escapeHtml(r.bestLapFormatted)}</td>
+            <td class="py-2.5 pr-3 text-right text-lsa-mute hidden md:table-cell">\${escapeHtml((r.bestSplitsFormatted || []).join(' / '))}</td>
+            <td class="py-2.5 pr-3 text-right text-lsa-mute">\${escapeHtml(r.gapFormatted || '—')}</td>
+            <td class="py-2.5 text-right">
+              <span class="text-emerald-400">\${r.validLaps}</span>/<span class="text-rose-400">\${r.invalidLaps}</span>
+            </td>
+          </tr>
+        \`).join('');
+      } catch {
+        tbody.innerHTML = '<tr><td colspan="8" class="py-8 text-center text-rose-400 font-sans">Error al cargar el detalle de la sesión.</td></tr>';
+      }
+    }
+
+    document.querySelectorAll('.acc-filter-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        accActiveFilter = btn.getAttribute('data-filter') || 'ALL';
+        document.querySelectorAll('.acc-filter-btn').forEach((b) => {
+          b.className = 'acc-filter-btn px-3 py-1.5 rounded text-xs font-display uppercase tracking-wider bg-lsa-deck2 text-lsa-mute border border-lsa-wire hover:text-white';
+        });
+        btn.className = 'acc-filter-btn px-3 py-1.5 rounded text-xs font-display uppercase tracking-wider bg-lsa-cyan text-slate-950 font-bold';
+        renderSessionList();
+      });
+    });
+
+    (async function initAcc() {
+      try {
+        const resp = await fetch('/api/acc/results');
+        accAllSessions = await resp.json();
+        renderSessionList();
+        if (accAllSessions.length > 0) {
+          await loadAccDetail(accAllSessions[0].filename);
+        }
+      } catch {
+        document.getElementById('acc-sessions-list').innerHTML = '<div class="py-6 text-center text-rose-400">Error al conectar con la API de ACC.</div>';
+      }
+    })();
   </script>
 </body>
 </html>
@@ -2084,6 +2224,119 @@ export const MAINTENANCE_HTML = `<!DOCTYPE html>
 
   <script>
     if (window.lucide) lucide.createIcons();
+
+    let accAllSessions = [];
+    let accActiveFilter = 'ALL';
+    let accSelectedFile = '';
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    function renderSessionList() {
+      const listEl = document.getElementById('acc-sessions-list');
+      const countEl = document.getElementById('acc-sessions-count');
+      const filtered = accActiveFilter === 'ALL'
+        ? accAllSessions
+        : accAllSessions.filter((s) => (s.sessionType || '').toLowerCase() === accActiveFilter.toLowerCase());
+
+      countEl.textContent = filtered.length + ' sesiones';
+      if (filtered.length === 0) {
+        listEl.innerHTML = '<div class="py-6 text-center text-lsa-mute">No hay sesiones para este filtro.</div>';
+        return;
+      }
+
+      listEl.innerHTML = filtered.map((s) => {
+        const active = s.filename === accSelectedFile;
+        const badgeColor = s.sessionType === 'Race'
+          ? 'bg-lsa-red/20 text-lsa-red border-lsa-red/40'
+          : s.sessionType === 'Qualifying'
+            ? 'bg-lsa-gold/20 text-lsa-gold border-lsa-gold/40'
+            : 'bg-lsa-cyan/20 text-lsa-cyan border-lsa-cyan/40';
+        return \`
+          <button onclick="loadAccDetail('\${escapeHtml(s.filename)}')" class="w-full text-left p-3 rounded border transition-all \${active ? 'bg-lsa-night border-lsa-cyan shadow-lg' : 'bg-[#090F1C] border-lsa-wire hover:border-lsa-mute'}">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-display font-bold text-white uppercase text-sm">\${escapeHtml(s.trackName)}</span>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded border uppercase \${badgeColor}">\${escapeHtml(s.sessionType)}</span>
+            </div>
+            <div class="text-[11px] text-lsa-mute truncate mt-1">\${escapeHtml(s.serverName)}</div>
+            <div class="flex items-center justify-between text-[11px] font-mono text-lsa-mute mt-1.5">
+              <span>\${escapeHtml(s.dateFormatted)}</span>
+              <span>\${s.cars} autos \${s.wet ? '🌧️' : ''}</span>
+            </div>
+          </button>
+        \`;
+      }).join('');
+    }
+
+    async function loadAccDetail(filename) {
+      accSelectedFile = filename;
+      renderSessionList();
+      const tbody = document.getElementById('acc-standings-body');
+      tbody.innerHTML = '<tr><td colspan="8" class="py-8 text-center text-lsa-mute font-sans">Cargando clasificación...</td></tr>';
+
+      try {
+        const resp = await fetch('/api/acc/results/' + encodeURIComponent(filename));
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const detail = await resp.json();
+
+        document.getElementById('acc-detail-title').textContent = (detail.track || '').toUpperCase() + ' — ' + (detail.sessionType || '');
+        document.getElementById('acc-detail-subtitle').textContent = detail.serverName + ' • ' + detail.totalLaps + ' vueltas totales' + (detail.isWet ? ' • Pista húmeda' : '');
+        const bestBox = document.getElementById('acc-detail-best');
+        bestBox.classList.remove('hidden');
+        document.getElementById('acc-detail-best-lap').textContent = detail.bestLapFormatted || '—';
+        document.getElementById('acc-detail-best-splits').textContent = (detail.bestSplitsFormatted || []).join(' / ');
+
+        if (!detail.standings || detail.standings.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="8" class="py-8 text-center text-lsa-mute font-sans">Sin vueltas registradas en esta sesión.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = detail.standings.map((r) => \`
+          <tr class="hover:bg-white/[0.03]">
+            <td class="py-2.5 pr-2 font-bold \${r.position === 1 ? 'text-lsa-gold' : 'text-white'}">\${r.position}</td>
+            <td class="py-2.5 pr-3 font-sans">
+              <div class="font-semibold text-white">\${escapeHtml(r.driverName)}</div>
+              <div class="text-[11px] text-lsa-mute">#\${r.raceNumber} \${r.teamName ? '• ' + escapeHtml(r.teamName) : ''}</div>
+            </td>
+            <td class="py-2.5 pr-3 font-sans text-lsa-ink/90">\${escapeHtml(r.carModel)}</td>
+            <td class="py-2.5 pr-3 text-right text-white">\${r.lapCount}</td>
+            <td class="py-2.5 pr-3 text-right font-bold \${r.bestLapFormatted === detail.bestLapFormatted ? 'text-purple-400' : 'text-lsa-cyan'}">\${escapeHtml(r.bestLapFormatted)}</td>
+            <td class="py-2.5 pr-3 text-right text-lsa-mute hidden md:table-cell">\${escapeHtml((r.bestSplitsFormatted || []).join(' / '))}</td>
+            <td class="py-2.5 pr-3 text-right text-lsa-mute">\${escapeHtml(r.gapFormatted || '—')}</td>
+            <td class="py-2.5 text-right">
+              <span class="text-emerald-400">\${r.validLaps}</span>/<span class="text-rose-400">\${r.invalidLaps}</span>
+            </td>
+          </tr>
+        \`).join('');
+      } catch {
+        tbody.innerHTML = '<tr><td colspan="8" class="py-8 text-center text-rose-400 font-sans">Error al cargar el detalle de la sesión.</td></tr>';
+      }
+    }
+
+    document.querySelectorAll('.acc-filter-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        accActiveFilter = btn.getAttribute('data-filter') || 'ALL';
+        document.querySelectorAll('.acc-filter-btn').forEach((b) => {
+          b.className = 'acc-filter-btn px-3 py-1.5 rounded text-xs font-display uppercase tracking-wider bg-lsa-deck2 text-lsa-mute border border-lsa-wire hover:text-white';
+        });
+        btn.className = 'acc-filter-btn px-3 py-1.5 rounded text-xs font-display uppercase tracking-wider bg-lsa-cyan text-slate-950 font-bold';
+        renderSessionList();
+      });
+    });
+
+    (async function initAcc() {
+      try {
+        const resp = await fetch('/api/acc/results');
+        accAllSessions = await resp.json();
+        renderSessionList();
+        if (accAllSessions.length > 0) {
+          await loadAccDetail(accAllSessions[0].filename);
+        }
+      } catch {
+        document.getElementById('acc-sessions-list').innerHTML = '<div class="py-6 text-center text-rose-400">Error al conectar con la API de ACC.</div>';
+      }
+    })();
   </script>
 </body>
 </html>
