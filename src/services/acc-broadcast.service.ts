@@ -132,7 +132,7 @@ class AccBroadcastService {
   private lastIngestMs = 0;
   private boundsByTrack = new Map<string, { minX: number; maxX: number; minY: number; maxY: number }>();
   private splineBucketsByTrack = new Map<string, Map<number, [number, number]>>();
-  private savedTracks = new Set<string>();
+  private savedTrackCount = new Map<string, number>();
   private loadedTracks = new Set<string>();
   private tracksDir = path.resolve(process.cwd(), 'data', 'acc-tracks');
 
@@ -166,8 +166,8 @@ class AccBroadcastService {
       }
       if (Array.isArray(raw.buckets)) {
         this.splineBucketsByTrack.set(trackKey, new Map(raw.buckets));
-        if (raw.buckets.length >= 180) {
-          this.savedTracks.add(trackKey);
+        if (raw.buckets.length > 0) {
+          this.savedTrackCount.set(trackKey, raw.buckets.length);
         }
       }
     } catch {
@@ -176,12 +176,13 @@ class AccBroadcastService {
   }
 
   private persistTrackIfComplete(trackKey: string): void {
-    if (this.savedTracks.has(trackKey)) return;
     const bounds = this.boundsByTrack.get(trackKey);
     const buckets = this.splineBucketsByTrack.get(trackKey);
-    if (!bounds || !buckets || buckets.size < 180) return;
+    if (!bounds || !buckets || buckets.size < 40) return;
+    const prevSaved = this.savedTrackCount.get(trackKey) || 0;
+    if (buckets.size - prevSaved < 25 && !(prevSaved < 190 && buckets.size >= 190)) return;
 
-    this.savedTracks.add(trackKey);
+    this.savedTrackCount.set(trackKey, buckets.size);
     try {
       const file = this.getTrackFilePath(trackKey);
       const payload = JSON.stringify({
