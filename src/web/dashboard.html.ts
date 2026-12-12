@@ -1811,8 +1811,21 @@ export const ACC_COMING_SOON_HTML = `<!DOCTYPE html>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          <div class="lg:col-span-5 bg-[#060A13] border border-lsa-wire rounded-lg p-3">
-            <canvas id="acc-live-canvas" width="520" height="420" class="w-full h-auto block"></canvas>
+          <div class="lg:col-span-5 space-y-3">
+            <div class="bg-[#060A13] border border-lsa-wire rounded-lg p-3">
+              <div class="flex items-center justify-between text-[10px] font-display uppercase tracking-wider text-lsa-mute mb-2">
+                <span>Posiciones en Pista (Spline)</span>
+                <span>0% — 100%</span>
+              </div>
+              <div id="acc-spline-bar" class="relative h-8 rounded bg-[#0C1322] border border-lsa-wire overflow-visible">
+                <div class="absolute inset-y-0 left-1/3 w-px bg-lsa-wire/60"></div>
+                <div class="absolute inset-y-0 left-2/3 w-px bg-lsa-wire/60"></div>
+              </div>
+            </div>
+            <div class="bg-[#060A13] border border-lsa-wire rounded-lg p-3">
+              <div class="text-[10px] font-display uppercase tracking-wider text-lsa-mute mb-1">Mapa en Vivo (X/Y)</div>
+              <canvas id="acc-live-canvas" width="520" height="420" class="w-full h-auto block"></canvas>
+            </div>
           </div>
           <div class="lg:col-span-7 overflow-x-auto">
             <table class="w-full text-left border-collapse text-xs">
@@ -1820,11 +1833,12 @@ export const ACC_COMING_SOON_HTML = `<!DOCTYPE html>
                 <tr class="border-b border-lsa-wire text-lsa-mute font-display uppercase text-[11px] tracking-wider">
                   <th class="py-2 pr-2">#</th>
                   <th class="py-2 pr-3">Piloto</th>
-                  <th class="py-2 pr-3 text-right">Vel</th>
-                  <th class="py-2 pr-3 text-right">Vueltas</th>
-                  <th class="py-2 pr-3 text-right">Mejor</th>
-                  <th class="py-2 pr-3 text-right hidden md:table-cell">S1 / S2 / S3</th>
-                  <th class="py-2 pr-3 text-right">Última</th>
+                  <th class="py-2 pr-2 text-right">Vel</th>
+                  <th class="py-2 pr-2 text-right">Actual</th>
+                  <th class="py-2 pr-2 text-right">Mejor</th>
+                  <th class="py-2 pr-2 text-right hidden md:table-cell">S1</th>
+                  <th class="py-2 pr-2 text-right hidden md:table-cell">S2</th>
+                  <th class="py-2 pr-2 text-right hidden md:table-cell">S3</th>
                   <th class="py-2 text-right">Gap</th>
                 </tr>
               </thead>
@@ -2058,7 +2072,7 @@ export const ACC_COMING_SOON_HTML = `<!DOCTYPE html>
               fromX: d.mapPercentX, fromY: d.mapPercentY,
               toX: d.mapPercentX, toY: d.mapPercentY,
               curX: d.mapPercentX, curY: d.mapPercentY,
-              headingDeg: d.headingDeg || 0,
+              fromSpline: d.splinePct || 0, toSpline: d.splinePct || 0, curSpline: d.splinePct || 0,
               color: d.color, raceNumber: d.raceNumber, isInPits: d.isInPits,
             });
           } else {
@@ -2066,7 +2080,8 @@ export const ACC_COMING_SOON_HTML = `<!DOCTYPE html>
             prev.fromY = prev.curY;
             prev.toX = d.mapPercentX;
             prev.toY = d.mapPercentY;
-            prev.headingDeg = d.headingDeg || 0;
+            prev.fromSpline = prev.curSpline;
+            prev.toSpline = d.splinePct || 0;
             prev.color = d.color;
             prev.raceNumber = d.raceNumber;
             prev.isInPits = d.isInPits;
@@ -2096,11 +2111,12 @@ export const ACC_COMING_SOON_HTML = `<!DOCTYPE html>
         const bestSplits = state.bestSessionSplitsMs || [0, 0, 0];
         const tbody = document.getElementById('acc-live-tbody');
         tbody.innerHTML = drivers.map((d) => {
-          const spHtml = (d.splitsFormatted || ['—', '—', '—']).map((txt, i) => {
+          const splitCells = [0, 1, 2].map((i) => {
+            const txt = (d.splitsFormatted && d.splitsFormatted[i]) || '—';
             const ms = (d.splitsMs && d.splitsMs[i]) || 0;
             const isBest = ms > 0 && bestSplits[i] > 0 && ms <= bestSplits[i];
-            return \`<span class="\${isBest ? 'text-purple-400 font-bold' : ''}">\${escapeHtml(txt)}</span>\`;
-          }).join(' / ');
+            return \`<td class="py-2 pr-2 text-right hidden md:table-cell \${isBest ? 'text-purple-400 font-bold' : 'text-lsa-mute'}">\${escapeHtml(txt)}</td>\`;
+          }).join('');
           return \`
             <tr class="hover:bg-white/[0.03]">
               <td class="py-2 pr-2 font-bold \${d.position === 1 ? 'text-lsa-gold' : 'text-white'}">\${d.position}</td>
@@ -2111,17 +2127,29 @@ export const ACC_COMING_SOON_HTML = `<!DOCTYPE html>
                   <span class="text-[10px] px-1 rounded bg-white/10 text-lsa-mute">#\${d.raceNumber}</span>
                   \${d.isInPits ? '<span class="text-[10px] px-1 rounded bg-amber-500/20 text-amber-300">PIT</span>' : ''}
                 </div>
-                <div class="text-[11px] text-lsa-mute pl-4">\${escapeHtml(d.carModel)}</div>
+                <div class="text-[11px] text-lsa-mute pl-4">\${escapeHtml(d.carModel)} • \${d.laps} v</div>
               </td>
-              <td class="py-2 pr-3 text-right text-lsa-ink">\${d.kmh} km/h</td>
-              <td class="py-2 pr-3 text-right text-white">\${d.laps}</td>
-              <td class="py-2 pr-3 text-right font-bold text-lsa-cyan">\${escapeHtml(d.bestLapFormatted)}</td>
-              <td class="py-2 pr-3 text-right text-lsa-mute hidden md:table-cell">\${spHtml}</td>
-              <td class="py-2 pr-3 text-right text-lsa-mute">\${escapeHtml(d.lastLapFormatted)}</td>
+              <td class="py-2 pr-2 text-right text-lsa-ink">\${d.kmh}</td>
+              <td class="py-2 pr-2 text-right text-white">\${escapeHtml(d.currentLapFormatted || '—')}</td>
+              <td class="py-2 pr-2 text-right font-bold text-lsa-cyan">\${escapeHtml(d.bestLapFormatted)}</td>
+              \${splitCells}
               <td class="py-2 text-right text-lsa-mute">\${escapeHtml(d.gapFormatted || '—')}</td>
             </tr>
           \`;
         }).join('');
+
+        const splineBar = document.getElementById('acc-spline-bar');
+        if (splineBar) {
+          const dotsHtml = drivers.map((d) => {
+            const pct = Math.max(1, Math.min(98, d.splinePct || 0));
+            return \`
+              <div title="#\${d.raceNumber} \${escapeHtml(d.driverName)}" style="left:\${pct}%; transform:translate(-50%, -50%);" class="absolute top-1/2 flex flex-col items-center pointer-events-none">
+                <span class="w-3 h-3 rounded-full border border-white shadow" style="background:\${d.color}"></span>
+              </div>
+            \`;
+          }).join('');
+          splineBar.innerHTML = '<div class="absolute inset-y-0 left-1/3 w-px bg-lsa-wire/60"></div><div class="absolute inset-y-0 left-2/3 w-px bg-lsa-wire/60"></div>' + dotsHtml;
+        }
       }
 
       function drawCanvasLoop(nowPerf) {
@@ -2129,17 +2157,33 @@ export const ACC_COMING_SOON_HTML = `<!DOCTYPE html>
           ctx.clearRect(0, 0, canvas.width, canvas.height);
           const pathPts = latestLiveState.trackPath || [];
           if (pathPts.length > 2) {
-            ctx.strokeStyle = '#1D2940';
-            ctx.lineWidth = 6;
+            const drawPath = () => {
+              ctx.beginPath();
+              pathPts.forEach((pt, i) => {
+                const x = (pt[0] / 100) * canvas.width;
+                const y = (pt[1] / 100) * canvas.height;
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+              });
+            };
             ctx.lineJoin = 'round';
-            ctx.beginPath();
-            pathPts.forEach((pt, i) => {
-              const x = (pt[0] / 100) * canvas.width;
-              const y = (pt[1] / 100) * canvas.height;
-              if (i === 0) ctx.moveTo(x, y);
-              else ctx.lineTo(x, y);
-            });
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = '#1E2B44';
+            ctx.lineWidth = 10;
+            drawPath();
             ctx.stroke();
+
+            ctx.strokeStyle = '#6B7E9E';
+            ctx.lineWidth = 2.5;
+            drawPath();
+            ctx.stroke();
+
+            // Línea de meta en el primer punto del spline
+            const s0 = pathPts[0];
+            ctx.fillStyle = '#E3261B';
+            ctx.beginPath();
+            ctx.arc((s0[0] / 100) * canvas.width, (s0[1] / 100) * canvas.height, 4, 0, Math.PI * 2);
+            ctx.fill();
           }
 
           const t = Math.min(1, Math.max(0, (nowPerf - lastTickTime) / interpDuration));
@@ -2151,23 +2195,18 @@ export const ACC_COMING_SOON_HTML = `<!DOCTYPE html>
             const x = (c.curX / 100) * canvas.width;
             const y = (c.curY / 100) * canvas.height;
 
-            ctx.save();
-            ctx.translate(x, y);
-            ctx.rotate((c.headingDeg * Math.PI) / 180);
+            const r = c.isInPits ? 5 : 7;
             ctx.fillStyle = c.color || '#23B6E0';
             ctx.beginPath();
-            const r = c.isInPits ? 4 : 6;
-            ctx.moveTo(r + 3, 0);
-            ctx.lineTo(-r, -r + 1);
-            ctx.lineTo(-r + 2, 0);
-            ctx.lineTo(-r, r - 1);
-            ctx.closePath();
+            ctx.arc(x, y, r, 0, Math.PI * 2);
             ctx.fill();
-            ctx.restore();
+            ctx.lineWidth = 1.8;
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.stroke();
 
             ctx.font = 'bold 11px monospace';
             ctx.fillStyle = '#E8EEF7';
-            ctx.fillText('#' + c.raceNumber, x + 9, y + 4);
+            ctx.fillText('#' + c.raceNumber, x + 10, y + 4);
           });
         }
         requestAnimationFrame(drawCanvasLoop);
@@ -2581,7 +2620,7 @@ export const MAINTENANCE_HTML = `<!DOCTYPE html>
               fromX: d.mapPercentX, fromY: d.mapPercentY,
               toX: d.mapPercentX, toY: d.mapPercentY,
               curX: d.mapPercentX, curY: d.mapPercentY,
-              headingDeg: d.headingDeg || 0,
+              fromSpline: d.splinePct || 0, toSpline: d.splinePct || 0, curSpline: d.splinePct || 0,
               color: d.color, raceNumber: d.raceNumber, isInPits: d.isInPits,
             });
           } else {
@@ -2589,7 +2628,8 @@ export const MAINTENANCE_HTML = `<!DOCTYPE html>
             prev.fromY = prev.curY;
             prev.toX = d.mapPercentX;
             prev.toY = d.mapPercentY;
-            prev.headingDeg = d.headingDeg || 0;
+            prev.fromSpline = prev.curSpline;
+            prev.toSpline = d.splinePct || 0;
             prev.color = d.color;
             prev.raceNumber = d.raceNumber;
             prev.isInPits = d.isInPits;
@@ -2619,11 +2659,12 @@ export const MAINTENANCE_HTML = `<!DOCTYPE html>
         const bestSplits = state.bestSessionSplitsMs || [0, 0, 0];
         const tbody = document.getElementById('acc-live-tbody');
         tbody.innerHTML = drivers.map((d) => {
-          const spHtml = (d.splitsFormatted || ['—', '—', '—']).map((txt, i) => {
+          const splitCells = [0, 1, 2].map((i) => {
+            const txt = (d.splitsFormatted && d.splitsFormatted[i]) || '—';
             const ms = (d.splitsMs && d.splitsMs[i]) || 0;
             const isBest = ms > 0 && bestSplits[i] > 0 && ms <= bestSplits[i];
-            return \`<span class="\${isBest ? 'text-purple-400 font-bold' : ''}">\${escapeHtml(txt)}</span>\`;
-          }).join(' / ');
+            return \`<td class="py-2 pr-2 text-right hidden md:table-cell \${isBest ? 'text-purple-400 font-bold' : 'text-lsa-mute'}">\${escapeHtml(txt)}</td>\`;
+          }).join('');
           return \`
             <tr class="hover:bg-white/[0.03]">
               <td class="py-2 pr-2 font-bold \${d.position === 1 ? 'text-lsa-gold' : 'text-white'}">\${d.position}</td>
@@ -2634,17 +2675,29 @@ export const MAINTENANCE_HTML = `<!DOCTYPE html>
                   <span class="text-[10px] px-1 rounded bg-white/10 text-lsa-mute">#\${d.raceNumber}</span>
                   \${d.isInPits ? '<span class="text-[10px] px-1 rounded bg-amber-500/20 text-amber-300">PIT</span>' : ''}
                 </div>
-                <div class="text-[11px] text-lsa-mute pl-4">\${escapeHtml(d.carModel)}</div>
+                <div class="text-[11px] text-lsa-mute pl-4">\${escapeHtml(d.carModel)} • \${d.laps} v</div>
               </td>
-              <td class="py-2 pr-3 text-right text-lsa-ink">\${d.kmh} km/h</td>
-              <td class="py-2 pr-3 text-right text-white">\${d.laps}</td>
-              <td class="py-2 pr-3 text-right font-bold text-lsa-cyan">\${escapeHtml(d.bestLapFormatted)}</td>
-              <td class="py-2 pr-3 text-right text-lsa-mute hidden md:table-cell">\${spHtml}</td>
-              <td class="py-2 pr-3 text-right text-lsa-mute">\${escapeHtml(d.lastLapFormatted)}</td>
+              <td class="py-2 pr-2 text-right text-lsa-ink">\${d.kmh}</td>
+              <td class="py-2 pr-2 text-right text-white">\${escapeHtml(d.currentLapFormatted || '—')}</td>
+              <td class="py-2 pr-2 text-right font-bold text-lsa-cyan">\${escapeHtml(d.bestLapFormatted)}</td>
+              \${splitCells}
               <td class="py-2 text-right text-lsa-mute">\${escapeHtml(d.gapFormatted || '—')}</td>
             </tr>
           \`;
         }).join('');
+
+        const splineBar = document.getElementById('acc-spline-bar');
+        if (splineBar) {
+          const dotsHtml = drivers.map((d) => {
+            const pct = Math.max(1, Math.min(98, d.splinePct || 0));
+            return \`
+              <div title="#\${d.raceNumber} \${escapeHtml(d.driverName)}" style="left:\${pct}%; transform:translate(-50%, -50%);" class="absolute top-1/2 flex flex-col items-center pointer-events-none">
+                <span class="w-3 h-3 rounded-full border border-white shadow" style="background:\${d.color}"></span>
+              </div>
+            \`;
+          }).join('');
+          splineBar.innerHTML = '<div class="absolute inset-y-0 left-1/3 w-px bg-lsa-wire/60"></div><div class="absolute inset-y-0 left-2/3 w-px bg-lsa-wire/60"></div>' + dotsHtml;
+        }
       }
 
       function drawCanvasLoop(nowPerf) {
@@ -2652,17 +2705,33 @@ export const MAINTENANCE_HTML = `<!DOCTYPE html>
           ctx.clearRect(0, 0, canvas.width, canvas.height);
           const pathPts = latestLiveState.trackPath || [];
           if (pathPts.length > 2) {
-            ctx.strokeStyle = '#1D2940';
-            ctx.lineWidth = 6;
+            const drawPath = () => {
+              ctx.beginPath();
+              pathPts.forEach((pt, i) => {
+                const x = (pt[0] / 100) * canvas.width;
+                const y = (pt[1] / 100) * canvas.height;
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+              });
+            };
             ctx.lineJoin = 'round';
-            ctx.beginPath();
-            pathPts.forEach((pt, i) => {
-              const x = (pt[0] / 100) * canvas.width;
-              const y = (pt[1] / 100) * canvas.height;
-              if (i === 0) ctx.moveTo(x, y);
-              else ctx.lineTo(x, y);
-            });
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = '#1E2B44';
+            ctx.lineWidth = 10;
+            drawPath();
             ctx.stroke();
+
+            ctx.strokeStyle = '#6B7E9E';
+            ctx.lineWidth = 2.5;
+            drawPath();
+            ctx.stroke();
+
+            // Línea de meta en el primer punto del spline
+            const s0 = pathPts[0];
+            ctx.fillStyle = '#E3261B';
+            ctx.beginPath();
+            ctx.arc((s0[0] / 100) * canvas.width, (s0[1] / 100) * canvas.height, 4, 0, Math.PI * 2);
+            ctx.fill();
           }
 
           const t = Math.min(1, Math.max(0, (nowPerf - lastTickTime) / interpDuration));
@@ -2674,23 +2743,18 @@ export const MAINTENANCE_HTML = `<!DOCTYPE html>
             const x = (c.curX / 100) * canvas.width;
             const y = (c.curY / 100) * canvas.height;
 
-            ctx.save();
-            ctx.translate(x, y);
-            ctx.rotate((c.headingDeg * Math.PI) / 180);
+            const r = c.isInPits ? 5 : 7;
             ctx.fillStyle = c.color || '#23B6E0';
             ctx.beginPath();
-            const r = c.isInPits ? 4 : 6;
-            ctx.moveTo(r + 3, 0);
-            ctx.lineTo(-r, -r + 1);
-            ctx.lineTo(-r + 2, 0);
-            ctx.lineTo(-r, r - 1);
-            ctx.closePath();
+            ctx.arc(x, y, r, 0, Math.PI * 2);
             ctx.fill();
-            ctx.restore();
+            ctx.lineWidth = 1.8;
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.stroke();
 
             ctx.font = 'bold 11px monospace';
             ctx.fillStyle = '#E8EEF7';
-            ctx.fillText('#' + c.raceNumber, x + 9, y + 4);
+            ctx.fillText('#' + c.raceNumber, x + 10, y + 4);
           });
         }
         requestAnimationFrame(drawCanvasLoop);
