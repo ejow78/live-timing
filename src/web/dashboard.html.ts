@@ -1811,21 +1811,9 @@ export const ACC_COMING_SOON_HTML = `<!DOCTYPE html>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          <div class="lg:col-span-5 space-y-3">
-            <div class="bg-[#060A13] border border-lsa-wire rounded-lg p-3">
-              <div class="flex items-center justify-between text-[10px] font-display uppercase tracking-wider text-lsa-mute mb-2">
-                <span>Posiciones en Pista (Spline)</span>
-                <span>0% — 100%</span>
-              </div>
-              <div id="acc-spline-bar" class="relative h-8 rounded bg-[#0C1322] border border-lsa-wire overflow-visible">
-                <div class="absolute inset-y-0 left-1/3 w-px bg-lsa-wire/60"></div>
-                <div class="absolute inset-y-0 left-2/3 w-px bg-lsa-wire/60"></div>
-              </div>
-            </div>
-            <div class="bg-[#060A13] border border-lsa-wire rounded-lg p-3">
-              <div class="text-[10px] font-display uppercase tracking-wider text-lsa-mute mb-1">Mapa en Vivo (X/Y)</div>
-              <canvas id="acc-live-canvas" width="520" height="420" class="w-full h-auto block"></canvas>
-            </div>
+          <div class="lg:col-span-5 bg-[#060A13] border border-lsa-wire rounded-lg p-3">
+            <div class="text-[10px] font-display uppercase tracking-wider text-lsa-mute mb-1">Mapa en Vivo (X/Y)</div>
+            <canvas id="acc-live-canvas" width="520" height="420" class="w-full h-auto block"></canvas>
           </div>
           <div class="lg:col-span-7 overflow-x-auto">
             <table class="w-full text-left border-collapse text-xs">
@@ -2137,19 +2125,6 @@ export const ACC_COMING_SOON_HTML = `<!DOCTYPE html>
             </tr>
           \`;
         }).join('');
-
-        const splineBar = document.getElementById('acc-spline-bar');
-        if (splineBar) {
-          const dotsHtml = drivers.map((d) => {
-            const pct = Math.max(1, Math.min(98, d.splinePct || 0));
-            return \`
-              <div title="#\${d.raceNumber} \${escapeHtml(d.driverName)}" style="left:\${pct}%; transform:translate(-50%, -50%);" class="absolute top-1/2 flex flex-col items-center pointer-events-none">
-                <span class="w-3 h-3 rounded-full border border-white shadow" style="background:\${d.color}"></span>
-              </div>
-            \`;
-          }).join('');
-          splineBar.innerHTML = '<div class="absolute inset-y-0 left-1/3 w-px bg-lsa-wire/60"></div><div class="absolute inset-y-0 left-2/3 w-px bg-lsa-wire/60"></div>' + dotsHtml;
-        }
       }
 
       function drawCanvasLoop(nowPerf) {
@@ -2196,6 +2171,8 @@ export const ACC_COMING_SOON_HTML = `<!DOCTYPE html>
             const y = (c.curY / 100) * canvas.height;
 
             const r = c.isInPits ? 5 : 7;
+            ctx.save();
+            ctx.globalAlpha = c.isInPits ? 0.55 : 1;
             ctx.fillStyle = c.color || '#23B6E0';
             ctx.beginPath();
             ctx.arc(x, y, r, 0, Math.PI * 2);
@@ -2207,6 +2184,7 @@ export const ACC_COMING_SOON_HTML = `<!DOCTYPE html>
             ctx.font = 'bold 11px monospace';
             ctx.fillStyle = '#E8EEF7';
             ctx.fillText('#' + c.raceNumber, x + 10, y + 4);
+            ctx.restore();
           });
         }
         requestAnimationFrame(drawCanvasLoop);
@@ -2685,19 +2663,6 @@ export const MAINTENANCE_HTML = `<!DOCTYPE html>
             </tr>
           \`;
         }).join('');
-
-        const splineBar = document.getElementById('acc-spline-bar');
-        if (splineBar) {
-          const dotsHtml = drivers.map((d) => {
-            const pct = Math.max(1, Math.min(98, d.splinePct || 0));
-            return \`
-              <div title="#\${d.raceNumber} \${escapeHtml(d.driverName)}" style="left:\${pct}%; transform:translate(-50%, -50%);" class="absolute top-1/2 flex flex-col items-center pointer-events-none">
-                <span class="w-3 h-3 rounded-full border border-white shadow" style="background:\${d.color}"></span>
-              </div>
-            \`;
-          }).join('');
-          splineBar.innerHTML = '<div class="absolute inset-y-0 left-1/3 w-px bg-lsa-wire/60"></div><div class="absolute inset-y-0 left-2/3 w-px bg-lsa-wire/60"></div>' + dotsHtml;
-        }
       }
 
       function drawCanvasLoop(nowPerf) {
@@ -2744,6 +2709,8 @@ export const MAINTENANCE_HTML = `<!DOCTYPE html>
             const y = (c.curY / 100) * canvas.height;
 
             const r = c.isInPits ? 5 : 7;
+            ctx.save();
+            ctx.globalAlpha = c.isInPits ? 0.55 : 1;
             ctx.fillStyle = c.color || '#23B6E0';
             ctx.beginPath();
             ctx.arc(x, y, r, 0, Math.PI * 2);
@@ -2755,6 +2722,7 @@ export const MAINTENANCE_HTML = `<!DOCTYPE html>
             ctx.font = 'bold 11px monospace';
             ctx.fillStyle = '#E8EEF7';
             ctx.fillText('#' + c.raceNumber, x + 10, y + 4);
+            ctx.restore();
           });
         }
         requestAnimationFrame(drawCanvasLoop);
