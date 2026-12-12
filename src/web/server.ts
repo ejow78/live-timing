@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { env } from '../config/env.js';
+import { emperorV1Client } from '../services/emperor-v1.client.js';
 import { emperorService } from '../services/emperor.service.js';
 import { liveTimingService } from '../services/livetiming.service.js';
 import { sessionsService } from '../services/sessions.service.js';
@@ -11,6 +12,7 @@ import { DASHBOARD_HTML, ACC_COMING_SOON_HTML, MAINTENANCE_HTML } from './dashbo
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+const imageCache = new Map<string, { buffer: Buffer; contentType: string; fetchedAt: number }>();
 
 export function startWebServer(discordClient: any = null): http.Server {
   if (!env.MAINTENANCE_MODE) {
@@ -79,6 +81,35 @@ export function startWebServer(discordClient: any = null): http.Server {
       if ((req.method === 'GET' || req.method === 'HEAD') && (pathname === '/acc' || pathname === '/competizione' || pathname === '/acc/')) {
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
         res.end(req.method === 'HEAD' ? '' : ACC_COMING_SOON_HTML);
+        return;
+      }
+
+      // 2a. Proxy cacheado de mapa y preview del circuito desde API v1 (sin exponer token)
+      if (req.method === 'GET' && (pathname === '/api/live/map.png' || pathname === '/api/live/track.png')) {
+        const trackParam = url.searchParams.get('t') || 'current';
+        const v1Path = pathname === '/api/live/map.png' ? '/map.png' : '/track.png';
+        const cacheKey = `${v1Path}:${trackParam}`;
+        const cached = imageCache.get(cacheKey);
+        if (cached && Date.now() - cached.fetchedAt < 60_000) {
+          res.writeHead(200, {
+            'Content-Type': cached.contentType,
+            'Cache-Control': 'public, max-age=60',
+          });
+          res.end(cached.buffer);
+          return;
+        }
+        const img = await emperorV1Client.fetchBuffer(v1Path);
+        if (!img) {
+          res.writeHead(404);
+          res.end('Image not found');
+          return;
+        }
+        imageCache.set(cacheKey, { ...img, fetchedAt: Date.now() });
+        res.writeHead(200, {
+          'Content-Type': img.contentType,
+          'Cache-Control': 'public, max-age=60',
+        });
+        res.end(img.buffer);
         return;
       }
 

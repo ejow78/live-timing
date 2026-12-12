@@ -14,6 +14,7 @@ const envSchema = z.object({
     .url()
     .optional()
     .default('https://br.assettohosting.com:10520'),
+  EMPEROR_API_TOKEN: z.string().optional().default(''),
   LIVE_TIMING_WEB_URL: z
     .string()
     .url()

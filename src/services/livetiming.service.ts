@@ -1,4 +1,5 @@
 import { env } from '../config/env.js';
+import { emperorV1Client } from './emperor-v1.client.js';
 import { emperorService } from './emperor.service.js';
 import { sessionsService, type SavedSession, type SavedSessionDriver } from './sessions.service.js';
 
@@ -299,6 +300,136 @@ const DRIVER_COLORS = [
 
 type StateListener = (state: LiveTelemetryState) => void;
 
+interface ApiV1TrackRef {
+  id?: string;
+  layout?: string;
+  name?: string;
+}
+
+interface ApiV1ServerResponse {
+  name?: string;
+  running?: boolean;
+  online?: boolean;
+  liveData?: boolean;
+  startedAt?: string;
+  uptimeSeconds?: number;
+  players?: number;
+  slots?: number;
+  password?: boolean;
+  joinLink?: string;
+  track?: ApiV1TrackRef;
+  session?: {
+    type?: string;
+    name?: string;
+    timeLeftSeconds?: number;
+    durationMinutes?: number;
+    laps?: number;
+    track?: ApiV1TrackRef;
+    timeOfDay?: string;
+    ambientC?: number;
+    roadC?: number;
+    gripPercent?: number;
+    windKmh?: number;
+    players?: number;
+    slots?: number;
+  } | null;
+}
+
+interface ApiV1Player {
+  carId: number;
+  name: string;
+  steamId?: string;
+  nation?: string;
+  car?: { id?: string; name?: string };
+  skin?: { id?: string; name?: string };
+  connectedAt?: string;
+  loaded?: boolean;
+  speedKmh?: number;
+  gear?: string;
+  rpm?: number;
+  laps?: number;
+  lastLapMs?: number;
+  bestLapMs?: number;
+  collisions?: number;
+  position?: {
+    x?: number;
+    y?: number;
+    z?: number;
+    heading?: number;
+    spline?: number;
+    mapX?: number | null;
+    mapY?: number | null;
+    updatedAt?: string;
+  } | null;
+}
+
+interface ApiV1PositionsResponse {
+  at?: string;
+  map?: { width?: number; height?: number };
+  cars?: Array<{
+    carId: number;
+    name: string;
+    car?: string;
+    speedKmh?: number;
+    x?: number;
+    y?: number;
+    z?: number;
+    heading?: number | null;
+    spline?: number;
+    mapX?: number | null;
+    mapY?: number | null;
+    updatedAt?: string;
+  }>;
+}
+
+interface ApiV1MapResponse {
+  track?: ApiV1TrackRef;
+  image?: string;
+  width?: number;
+  height?: number;
+  scaleFactor?: number;
+  offsetX?: number;
+  offsetZ?: number;
+}
+
+interface ApiV1Event {
+  id: number;
+  type: 'join' | 'leave' | 'lap' | 'collision' | 'chat' | 'session' | 'stopped' | string;
+  at: string;
+  carId?: number;
+  name?: string;
+  steamId?: string;
+  car?: string;
+  carName?: string;
+  skin?: string;
+  lapMs?: number;
+  cuts?: number;
+  with?: string;
+  otherCarId?: number;
+  otherName?: string;
+  speedKmh?: number;
+  position?: { x?: number; y?: number; z?: number };
+  text?: string;
+  track?: string;
+  layout?: string;
+  session?: string;
+  sessionType?: string;
+}
+
+interface ApiV1EventsResponse {
+  events?: ApiV1Event[];
+  next?: number;
+}
+
+function formatMsToLapTime(ms: number | undefined): string {
+  if (!ms || ms <= 0) return '—';
+  const totalSeconds = Math.floor(ms / 1000);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  const millis = Math.floor(ms % 1000);
+  return `${minutes}:${String(seconds).padStart(2, '0')}.${String(millis).padStart(3, '0')}`;
+}
+
 function parseLapTimeToMs(lap: string | undefined): number {
   if (!lap || typeof lap !== 'string') return 0;
   const trimmed = lap.trim();
@@ -338,6 +469,12 @@ export class LiveTimingService {
 
   private lastPosChangeMs = 0;
   private lastPositionsSignature = '';
+  private lastV1ServerFetchMs = 0;
+  private lastV1EventsFetchMs = 0;
+  private lastV1PlayersCount = 0;
+  private lastV1EventId = 0;
+  private lastV1MapTrackKey = '';
+  private lastV1RawPlayers: ApiV1Player[] = [];
 
   private state: LiveTelemetryState = {
     connectedToWs: false,
@@ -388,11 +525,20 @@ export class LiveTimingService {
 
   public start(): void {
     if (this.pollTimer) return;
-    console.log('🏁 Iniciando LiveTimingService con polling a /public/live.json y auto-guardado de sesiones...');
+    if (emperorV1Client.isEnabled) {
+      console.log('🏁 Iniciando LiveTimingService con API v1 (/positions 500ms, /server+/players+/events 2s, vacío 5s)...');
+      void this.pollV1Tick();
+      this.pollTimer = setInterval(() => {
+        void this.pollV1Tick();
+      }, 500);
+      return;
+    }
+
+    console.log('🏁 Iniciando LiveTimingService con polling legacy a /public/live.json (1000ms)...');
     void this.pollLiveJson();
     this.pollTimer = setInterval(() => {
       void this.pollLiveJson();
-    }, 250);
+    }, 1000);
   }
 
   public stop(): void {
@@ -568,6 +714,487 @@ export class LiveTimingService {
     };
 
     await sessionsService.saveSession(sessionRecord);
+  }
+
+  private resetSessionState(): void {
+    this.allPlayersByGuid.clear();
+    this.storedTimesList = [];
+    this.collisionsList = [];
+    this.chatList = [];
+    this.driverLapsMap.clear();
+    this.processedEventKeys.clear();
+    this.currentSessionId = '';
+  }
+
+  private async pollV1Tick(): Promise<void> {
+    if (this.isPolling) return;
+    this.isPolling = true;
+
+    try {
+      const now = Date.now();
+      const serverIntervalMs = this.lastV1PlayersCount > 0 ? 2000 : 5000;
+      const shouldFetchServer = now - this.lastV1ServerFetchMs >= serverIntervalMs;
+      const shouldFetchEvents = now - this.lastV1EventsFetchMs >= serverIntervalMs;
+      const shouldFetchPositions = this.lastV1PlayersCount > 0;
+
+      const [serverData, playersRaw, positionsData, eventsData] = await Promise.all([
+        shouldFetchServer ? emperorV1Client.fetchJson<ApiV1ServerResponse>('/server') : Promise.resolve(null),
+        shouldFetchServer && this.lastV1PlayersCount > 0
+          ? emperorV1Client.fetchJson<ApiV1Player[] | ApiV1Player>('/players')
+          : Promise.resolve(null),
+        shouldFetchPositions ? emperorV1Client.fetchJson<ApiV1PositionsResponse>('/positions') : Promise.resolve(null),
+        shouldFetchEvents ? emperorV1Client.fetchJson<ApiV1EventsResponse>(`/events?since=${this.lastV1EventId}&limit=100`) : Promise.resolve(null),
+      ]);
+
+      if (shouldFetchServer) this.lastV1ServerFetchMs = now;
+      if (shouldFetchEvents) this.lastV1EventsFetchMs = now;
+
+      let dirty = false;
+
+      if (serverData) {
+        dirty = true;
+        this.state.connectedToWs = Boolean(serverData.online && serverData.running);
+        const session = serverData.session || null;
+        const trackObj = session?.track || serverData.track;
+        const trackId = trackObj?.id || '';
+        const trackLayout = trackObj?.layout || '';
+        const trackKey = trackId ? (trackLayout ? `${trackId}/${trackLayout}` : trackId) : '';
+        const rawServerName = serverData.name || 'LATAM SimRacing Alliance';
+        const championshipName = this.extractChampionshipName(rawServerName);
+        const sessionLabel = sessionsService.getSessionLabel(session?.type || '', session?.name || '');
+
+        const fingerprint = `${trackKey}|${session?.name || ''}|${sessionLabel}`;
+        if (this.currentSessionFingerprint && this.currentSessionFingerprint !== fingerprint) {
+          console.log(`🔄 Cambio de sesión detectado (${this.currentSessionFingerprint} ➔ ${fingerprint}).`);
+          this.resetSessionState();
+        }
+        this.currentSessionFingerprint = fingerprint;
+
+        this.state.serverName = rawServerName;
+        this.state.championshipName = championshipName;
+        this.state.trackId = trackId;
+        this.state.trackLayout = trackLayout;
+        this.state.trackTitle = trackObj?.name || trackId || 'Circuito en vivo';
+        this.state.sessionType = sessionLabel;
+        this.state.sessionLaps = session?.laps || 0;
+        this.state.sessionDurationMinutes = session?.timeLeftSeconds ? Math.round(session.timeLeftSeconds / 60) : 0;
+        this.state.ambientTemp = typeof session?.ambientC === 'number' ? session.ambientC : 20;
+        this.state.roadTemp = typeof session?.roadC === 'number' ? session.roadC : 26;
+        if (serverData.joinLink) {
+          this.state.joinUrl = serverData.joinLink;
+        }
+        this.lastV1PlayersCount = Number(serverData.players ?? 0);
+
+        if (trackKey && trackKey !== this.lastV1MapTrackKey) {
+          this.lastV1MapTrackKey = trackKey;
+          this.state.mapImageUrl = `/api/live/map.png?t=${encodeURIComponent(trackKey)}`;
+          this.state.previewImageUrl = `/api/live/track.png?t=${encodeURIComponent(trackKey)}`;
+          const mapInfo = await emperorV1Client.fetchJson<ApiV1MapResponse>('/map');
+          if (mapInfo) {
+            this.state.mapData = {
+              width: mapInfo.width && mapInfo.width > 0 ? mapInfo.width : 1600,
+              height: mapInfo.height && mapInfo.height > 0 ? mapInfo.height : 1600,
+              margin: 20,
+              scaleFactor: mapInfo.scaleFactor || 1,
+              offsetX: mapInfo.offsetX || 0,
+              offsetY: mapInfo.offsetZ || 0,
+              padding: 20,
+            };
+          }
+        }
+
+        if (this.lastV1PlayersCount === 0) {
+          this.lastV1RawPlayers = [];
+          for (const d of this.allPlayersByGuid.values()) {
+            d.isOnline = false;
+            d.status = 'gone';
+            d.isInPits = false;
+            d.speedKmh = 0;
+          }
+        }
+      }
+
+      if (playersRaw) {
+        dirty = true;
+        this.lastV1RawPlayers = Array.isArray(playersRaw) ? playersRaw : [playersRaw];
+        this.syncV1Players(this.lastV1RawPlayers);
+      }
+
+      if (positionsData && Array.isArray(positionsData.cars)) {
+        dirty = true;
+        const posSig = positionsData.cars
+          .map((c) => `${c.carId}:${c.mapX ?? ''},${c.mapY ?? ''}`)
+          .join('|');
+        if (posSig && posSig !== this.lastPositionsSignature) {
+          const nowPosMs = Date.now();
+          if (this.lastPosChangeMs > 0) {
+            const elapsed = nowPosMs - this.lastPosChangeMs;
+            const clamped = Math.max(200, Math.min(1500, elapsed));
+            this.state.realtimePosIntervalMs = Math.round(this.state.realtimePosIntervalMs * 0.7 + clamped * 0.3);
+          }
+          this.lastPosChangeMs = nowPosMs;
+          this.lastPositionsSignature = posSig;
+        }
+
+        const mapW = positionsData.map?.width || this.state.mapData.width || 1600;
+        const mapH = positionsData.map?.height || this.state.mapData.height || 1600;
+        this.state.mapData.width = mapW;
+        this.state.mapData.height = mapH;
+
+        for (const car of positionsData.cars) {
+          for (const d of this.allPlayersByGuid.values()) {
+            if (d.carId === car.carId) {
+              const speedKmh = Math.round(Number(car.speedKmh ?? d.speedKmh));
+              const hasPos = car.mapX !== null && car.mapX !== undefined && car.mapY !== null && car.mapY !== undefined;
+              const px = Number(car.mapX ?? 0);
+              const py = Number(car.mapY ?? 0);
+              const spline = Number(car.spline ?? 0);
+              d.speedKmh = speedKmh;
+              d.topSpeedKmh = Math.max(speedKmh, d.topSpeedKmh || 0);
+              d.hasPosition = hasPos;
+              d.isInPits = !hasPos && speedKmh === 0;
+              d.status = d.isInPits ? 'pit' : 'track';
+              d.worldX = Number(car.x ?? d.worldX);
+              d.worldZ = Number(car.z ?? d.worldZ);
+              d.mapPixelX = px;
+              d.mapPixelY = py;
+              d.mapPercentX = mapW > 0 ? Math.round(Math.max(0, Math.min(100, (px / mapW) * 100)) * 100) / 100 : 0;
+              d.mapPercentY = mapH > 0 ? Math.round(Math.max(0, Math.min(100, (py / mapH) * 100)) * 100) / 100 : 0;
+              d.headingDeg = Math.round(Number(car.heading ?? d.headingDeg));
+              d.splinePct = Math.round(spline * 1000) / 10;
+              d.currentSector = spline < 0.333 ? 1 : spline < 0.666 ? 2 : 3;
+            }
+          }
+        }
+      }
+
+      if (eventsData && Array.isArray(eventsData.events) && eventsData.events.length > 0) {
+        dirty = true;
+        this.processV1Events(eventsData.events);
+        if (typeof eventsData.next === 'number') {
+          this.lastV1EventId = eventsData.next;
+        }
+      }
+
+      if (dirty) {
+        const nowMs = Date.now();
+        if (nowMs - this.lastDiskSaveTime >= 20000 && this.storedTimesList.length > 0) {
+          this.lastDiskSaveTime = nowMs;
+          const rawLike: RawLiveJson = {
+            running: this.state.connectedToWs,
+            online: this.state.connectedToWs,
+            trackKey: this.lastV1MapTrackKey,
+            trackName: this.state.trackTitle,
+            bestLap: this.state.bestLap,
+            bestBy: this.state.bestBy,
+            bestSectors: this.state.bestSectors,
+            session: { name: this.state.sessionType, trackName: this.state.trackTitle },
+          };
+          void this.persistCurrentSessionToDisk(rawLike, this.state.sessionType, this.state.championshipName);
+        }
+        this.emitUpdate();
+      }
+    } catch {
+      this.state.connectedToWs = false;
+    } finally {
+      this.isPolling = false;
+    }
+  }
+
+  private syncV1Players(players: ApiV1Player[]): void {
+    const mapWidth = this.state.mapData.width || 1600;
+    const mapHeight = this.state.mapData.height || 1600;
+    const seenGuids = new Set<string>();
+    const storedMap = new Map<string, StoredSessionTime>();
+
+    players.forEach((p, idx) => {
+      const rawName = (p.name || '').trim();
+      const guid = (p.steamId || rawName.toLowerCase() || String(p.carId ?? idx)).trim();
+      seenGuids.add(guid);
+
+      const bestLapMs = Number(p.bestLapMs ?? 0);
+      const lastLapMs = Number(p.lastLapMs ?? 0);
+      const numLaps = Number(p.laps ?? 0);
+      const speedKmh = Math.round(Number(p.speedKmh ?? 0));
+      const carModel = p.car?.id || '';
+      const carName = p.car?.name || this.cleanCarModel(carModel);
+      const skinName = p.skin?.name || p.skin?.id || 'Default';
+      const pos = p.position;
+      const hasPos = Boolean(pos && pos.mapX !== null && pos.mapX !== undefined && pos.mapY !== null && pos.mapY !== undefined);
+      const px = Number(pos?.mapX ?? 0);
+      const py = Number(pos?.mapY ?? 0);
+      const spline = Number(pos?.spline ?? 0);
+      const sector = spline < 0.333 ? 1 : spline < 0.666 ? 2 : 3;
+
+      const existing = this.allPlayersByGuid.get(guid);
+      let driverLaps = this.driverLapsMap.get(guid);
+      if (!driverLaps) {
+        driverLaps = [];
+        this.driverLapsMap.set(guid, driverLaps);
+      }
+
+      const bestFormatted = formatMsToLapTime(bestLapMs);
+      const lastFormatted = formatMsToLapTime(lastLapMs);
+
+      const driverObj: LiveMapDriver = {
+        guid,
+        carId: Math.abs(Number(p.carId ?? idx)),
+        name: rawName || 'Piloto',
+        initials: (rawName || 'PIL').slice(0, 3).toUpperCase(),
+        raceNumber: idx + 1,
+        carModel,
+        carName,
+        skinName,
+        tyres: skinName,
+        position: existing?.position || idx + 1,
+        isInPits: !hasPos && speedKmh === 0,
+        ping: 0,
+        speedKmh,
+        topSpeedKmh: Math.max(speedKmh, existing?.topSpeedKmh || 0),
+        gear: p.gear === 'R' ? 0 : p.gear === 'N' ? 1 : parseInt(p.gear || '1', 10) + 1,
+        gearDisplay: p.gear || 'N',
+        rpm: Number(p.rpm ?? 0),
+        maxRpm: 8000,
+        rpmPct: Math.min(100, Math.round((Number(p.rpm ?? 0) / 8000) * 100)),
+        steerAngle: 0,
+        steerDeg: 0,
+        throttlePct: 0,
+        brakePct: 0,
+        longitudinalG: 0,
+        drsActive: false,
+        blueFlag: false,
+        yellowFlag: false,
+        hasCompletedSession: false,
+        currentSector: sector,
+        splinePct: Math.round(spline * 1000) / 10,
+        deltaToBestMs: 0,
+        deltaToSelfMs: 0,
+        deltaToBestFormatted: '0.000s',
+        deltaToSelfFormatted: '0.000s',
+        headingDeg: Math.round(Number(pos?.heading ?? 0)),
+        numLaps,
+        bestLapMs,
+        bestLapFormatted: bestFormatted,
+        bestState: '',
+        lastLapFormatted: lastFormatted,
+        lastState: '',
+        lastCuts: 0,
+        gap: '',
+        interval: '',
+        sectors: existing?.sectors || ['', '', ''],
+        sectorStates: existing?.sectorStates || ['', '', ''],
+        ballast: 0,
+        restrictor: 0,
+        incidentsCount: Number(p.collisions ?? 0),
+        hits: Number(p.collisions ?? 0),
+        status: !hasPos && speedKmh === 0 ? 'pit' : 'track',
+        isOnline: true,
+        hasPosition: hasPos,
+        worldX: Number(pos?.x ?? 0),
+        worldZ: Number(pos?.z ?? 0),
+        mapPixelX: px,
+        mapPixelY: py,
+        mapPercentX: mapWidth > 0 ? Math.round(Math.max(0, Math.min(100, (px / mapWidth) * 100)) * 100) / 100 : 0,
+        mapPercentY: mapHeight > 0 ? Math.round(Math.max(0, Math.min(100, (py / mapHeight) * 100)) * 100) / 100 : 0,
+        color: existing?.color || DRIVER_COLORS[idx % DRIVER_COLORS.length]!,
+        laps: driverLaps,
+      };
+
+      this.allPlayersByGuid.set(guid, driverObj);
+
+      if (numLaps > 0 || bestLapMs > 0) {
+        storedMap.set(`${guid}_${carModel}`, {
+          guid,
+          name: driverObj.name,
+          carModel,
+          carName,
+          skinName,
+          tyres: skinName,
+          bestLapMs,
+          bestLapFormatted: driverObj.bestLapFormatted,
+          bestState: driverObj.bestState,
+          lastLapFormatted: driverObj.lastLapFormatted,
+          lastState: driverObj.lastState,
+          lastCuts: driverObj.lastCuts,
+          gap: driverObj.gap,
+          interval: driverObj.interval,
+          sectors: driverObj.sectors,
+          sectorStates: driverObj.sectorStates,
+          numLaps,
+          topSpeedKmh: driverObj.topSpeedKmh,
+          hits: driverObj.hits,
+          status: driverObj.status,
+          isOnline: true,
+        });
+      }
+    });
+
+    for (const [guid, d] of this.allPlayersByGuid.entries()) {
+      if (!seenGuids.has(guid)) {
+        d.isOnline = false;
+        d.status = 'gone';
+        d.isInPits = false;
+        d.speedKmh = 0;
+      }
+    }
+
+    const visibleDrivers = Array.from(this.allPlayersByGuid.values()).filter(
+      (d) => (d.isOnline && d.status !== 'gone') || d.numLaps > 0 || d.bestLapMs > 0,
+    );
+
+    visibleDrivers.sort((a, b) => {
+      if (a.bestLapMs > 0 && b.bestLapMs > 0) {
+        if (a.bestLapMs !== b.bestLapMs) return a.bestLapMs - b.bestLapMs;
+      } else if (a.bestLapMs > 0) return -1;
+      else if (b.bestLapMs > 0) return 1;
+      if (b.numLaps !== a.numLaps) return b.numLaps - a.numLaps;
+      return (a.isOnline ? 0 : 1) - (b.isOnline ? 0 : 1);
+    });
+
+    const leaderBestMs = visibleDrivers[0]?.bestLapMs || 0;
+    if (leaderBestMs > 0 && visibleDrivers[0]) {
+      this.state.bestLap = formatMsToLapTime(leaderBestMs);
+      this.state.bestBy = visibleDrivers[0].name;
+    }
+
+    visibleDrivers.forEach((d, idx) => {
+      d.position = idx + 1;
+      if (d.bestLapMs > 0 && leaderBestMs > 0) {
+        d.bestState = d.bestLapMs === leaderBestMs ? 'session' : '';
+        d.gap = idx === 0 ? '' : `+${((d.bestLapMs - leaderBestMs) / 1000).toFixed(3)}`;
+        const prevBestMs = visibleDrivers[idx - 1]?.bestLapMs || 0;
+        d.interval = idx === 0 || prevBestMs <= 0 ? '' : `+${((d.bestLapMs - prevBestMs) / 1000).toFixed(3)}`;
+      }
+    });
+
+    this.storedTimesList = Array.from(storedMap.values()).sort((a, b) => {
+      if (a.bestLapMs > 0 && b.bestLapMs > 0) return a.bestLapMs - b.bestLapMs;
+      if (a.bestLapMs > 0) return -1;
+      if (b.bestLapMs > 0) return 1;
+      return b.numLaps - a.numLaps;
+    });
+  }
+
+  private processV1Events(events: ApiV1Event[]): void {
+    for (const ev of events) {
+      const evKey = `v1_${ev.id}`;
+      if (this.processedEventKeys.has(evKey)) continue;
+      this.processedEventKeys.add(evKey);
+
+      const evDate = ev.at ? new Date(ev.at) : new Date();
+      const timeFormatted = evDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const driver = ev.name || 'Piloto';
+      const carName = ev.carName || ev.car || '';
+
+      if (ev.type === 'chat') {
+        const rawMsg = (ev.text || '').trim();
+        if (!rawMsg || rawMsg.includes('$CSP0:') || rawMsg.includes('ACP:') || rawMsg.startsWith('Server → Spotter')) {
+          continue;
+        }
+        this.chatList.unshift({
+          id: `chat-${ev.id}`,
+          time: ev.at || evDate.toISOString(),
+          timeFormatted,
+          driverGuid: ev.steamId || '',
+          driverName: driver,
+          message: rawMsg,
+        });
+        if (this.chatList.length > 60) this.chatList.length = 60;
+        continue;
+      }
+
+      if (ev.type === 'session' || ev.type === 'stopped') {
+        this.resetSessionState();
+        continue;
+      }
+
+      let category = 'Evento';
+      let typeLabel = ev.type;
+      let lapFormatted = '';
+
+      if (ev.type === 'lap') {
+        lapFormatted = formatMsToLapTime(ev.lapMs);
+        const cuts = Number(ev.cuts ?? 0);
+        if (cuts > 0) {
+          category = 'Corte';
+          typeLabel = `vuelta ${lapFormatted} no cuenta: ${cuts} ${cuts === 1 ? 'corte' : 'cortes'}`;
+        } else {
+          category = 'Vuelta';
+          typeLabel = `completó vuelta en ${lapFormatted}`;
+          const guid = (ev.steamId || driver.toLowerCase()).trim();
+          const laps = this.driverLapsMap.get(guid) || [];
+          const prevBest = laps.reduce((min, l) => (l.lapTimeMs > 0 && (min === 0 || l.lapTimeMs < min) ? l.lapTimeMs : min), 0);
+          const isPb = Boolean(ev.lapMs && (prevBest === 0 || ev.lapMs < prevBest));
+          if (isPb) category = 'Mejora';
+          if (ev.lapMs) {
+            laps.push({
+              lapNumber: laps.length + 1,
+              lapTimeMs: ev.lapMs,
+              lapFormatted,
+              isPersonalBest: isPb,
+              topSpeedKmh: 0,
+              tyre: ev.skin || '',
+              timestamp: timeFormatted,
+            });
+            this.driverLapsMap.set(guid, laps);
+          }
+        }
+      } else if (ev.type === 'collision') {
+        category = 'Incidente';
+        const isCar = ev.with === 'player';
+        typeLabel = isCar
+          ? `contacto con ${ev.otherName || 'otro vehículo'}${ev.speedKmh ? ` a ${Math.round(ev.speedKmh)} km/h` : ''}`
+          : `choca contra el muro${ev.speedKmh ? ` a ${Math.round(ev.speedKmh)} km/h` : ''}`;
+
+        this.collisionsList.unshift({
+          id: `col-${ev.id}`,
+          timestamp: ev.at || evDate.toISOString(),
+          timeFormatted,
+          epochMs: evDate.getTime(),
+          driverGuid: ev.steamId || driver,
+          driverName: driver,
+          carName,
+          otherDriverName: ev.otherName || '',
+          type: isCar ? 'car' : 'environment',
+          typeLabel,
+          speedKmh: Math.round(Number(ev.speedKmh ?? 0)),
+          sector: 1,
+          worldX: Number(ev.position?.x ?? 0),
+          worldZ: Number(ev.position?.z ?? 0),
+          mapPercentX: 0,
+          mapPercentY: 0,
+          damageZones: [0, 0, 0, 0],
+        });
+      } else if (ev.type === 'join') {
+        category = 'Conexión';
+        typeLabel = 'se unió al servidor';
+      } else if (ev.type === 'leave') {
+        category = 'Conexión';
+        typeLabel = 'salió del servidor';
+      }
+
+      this.serverLogList.unshift({
+        id: `log-${ev.id}`,
+        time: ev.at || evDate.toISOString(),
+        timeFormatted,
+        agoSeconds: Math.max(0, Math.round((Date.now() - evDate.getTime()) / 1000)),
+        type: category,
+        kind: ev.type,
+        name: typeLabel,
+        driverName: driver,
+        carModel: ev.car || '',
+        carName,
+        lap: lapFormatted,
+        cuts: ev.cuts,
+        speed: ev.speedKmh ? Math.round(ev.speedKmh) : undefined,
+        where: '',
+        triggeredBy: 'Race Control',
+        context: ev.speedKmh ? `${Math.round(ev.speedKmh)} km/h` : '',
+      });
+    }
+
+    if (this.serverLogList.length > 100) this.serverLogList.length = 100;
+    if (this.collisionsList.length > 40) this.collisionsList.length = 40;
   }
 
   private async pollLiveJson(): Promise<void> {

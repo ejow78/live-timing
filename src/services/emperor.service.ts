@@ -1,4 +1,5 @@
 import { env } from '../config/env.js';
+import { emperorV1Client } from './emperor-v1.client.js';
 
 export interface ConnectedDriver {
   name: string;
@@ -279,6 +280,26 @@ interface RawResultJson {
 
 export class EmperorService {
   private mockCycleIndex = 0;
+  private v1Cache = new Map<string, { expiresAt: number; value: unknown }>();
+
+  private async cachedV1<T>(key: string, ttlMs: number, loader: () => Promise<T>): Promise<T> {
+    const hit = this.v1Cache.get(key);
+    if (hit && Date.now() < hit.expiresAt) {
+      return hit.value as T;
+    }
+    const value = await loader();
+    this.v1Cache.set(key, { expiresAt: Date.now() + ttlMs, value });
+    return value;
+  }
+
+  private formatMs(ms: number | undefined): string {
+    if (!ms || ms <= 0) return '—';
+    const totalSeconds = Math.floor(ms / 1000);
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = totalSeconds % 60;
+    const millis = Math.floor(ms % 1000);
+    return `${minutes}:${String(seconds).padStart(2, '0')}.${String(millis).padStart(3, '0')}`;
+  }
 
   public getContentManagerProtocolLink(): string {
     if (env.AC_JOIN_URL) {
@@ -350,6 +371,64 @@ export class EmperorService {
       return this.getMockLiveStatus();
     }
 
+    if (emperorV1Client.isEnabled) {
+      return this.cachedV1('liveStatus', 5000, async () => {
+        const srv = await emperorV1Client.fetchJson<any>('/server');
+        if (!srv) {
+          return {
+            online: false,
+            serverName: 'LATAM Simracing Alliance',
+            trackName: 'Fuera de línea / Reiniciando',
+            sessionType: 'Desconocida',
+            timeLeftFormatted: '--:--',
+            connectedDriversCount: 0,
+            maxClients: 0,
+            drivers: [],
+            updatedAt: new Date(),
+          };
+        }
+        const playersRaw = srv.players > 0 ? await emperorV1Client.fetchJson<any>('/players') : [];
+        const players = Array.isArray(playersRaw) ? playersRaw : playersRaw ? [playersRaw] : [];
+        const trackId = srv.session?.track?.id || srv.track?.id || '';
+        const trackLayout = srv.session?.track?.layout || srv.track?.layout || '';
+        const sType = String(srv.session?.type || '').toLowerCase();
+        const sessionType: ServerLiveStatus['sessionType'] = sType.includes('qual')
+          ? 'Qualy'
+          : sType.includes('race')
+            ? 'Race'
+            : sType.includes('book')
+              ? 'Booking'
+              : sType.includes('prac')
+                ? 'Practice'
+                : 'Desconocida';
+        const secLeft = Number(srv.session?.timeLeftSeconds ?? 0);
+        const mins = Math.floor(secLeft / 60);
+        const secs = Math.floor(secLeft % 60);
+        return {
+          online: Boolean(srv.online && srv.running),
+          serverName: srv.name || 'LATAM Simracing Alliance',
+          rawTrackId: trackId,
+          trackName: srv.session?.track?.name || srv.track?.name || trackId,
+          trackConfig: trackLayout,
+          trackPreviewUrl: '/api/live/track.png',
+          trackLayoutUrl: '/api/live/map.png',
+          sessionType,
+          timeLeftFormatted: `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`,
+          connectedDriversCount: Number(srv.players ?? players.length),
+          maxClients: Number(srv.slots ?? 0),
+          ambientTemp: srv.session?.ambientC,
+          roadTemp: srv.session?.roadC,
+          drivers: players.map((p: any) => ({
+            name: p.name || 'Piloto',
+            carModel: p.car?.name || p.car?.id || '',
+            nation: p.nation,
+            bestLap: p.bestLapMs > 0 ? this.formatMs(p.bestLapMs) : undefined,
+          })),
+          updatedAt: new Date(),
+        };
+      });
+    }
+
     const rawData = await this.fetchRawServerData();
     if (!rawData) {
       return {
@@ -369,6 +448,65 @@ export class EmperorService {
   }
 
   public async getEntryList(): Promise<ServerEntryList> {
+    if (emperorV1Client.isEnabled) {
+      return this.cachedV1('entryList', 10000, async () => {
+        const [occ, srv] = await Promise.all([
+          emperorV1Client.fetchJson<any>('/occupancy'),
+          emperorV1Client.fetchJson<any>('/server'),
+        ]);
+        if (!occ && !srv) {
+          return {
+            online: false,
+            serverName: 'LATAM Simracing Alliance',
+            trackName: 'Fuera de línea / Reiniciando',
+            totalSlots: 0,
+            assignedSlots: [],
+            freeSlots: [],
+            updatedAt: new Date(),
+          };
+        }
+        const drivers = Array.isArray(occ?.drivers) ? occ.drivers : [];
+        const assignedSlots: EntryListSlot[] = drivers.map((d: any, idx: number) => ({
+          slotNumber: Number(d.carId ?? idx) + 1,
+          driverName: d.name || 'Piloto',
+          driverTeam: '',
+          driverNation: d.nation || '',
+          carModel: d.car?.name || d.car?.id || 'Auto',
+          skin: d.skin?.name || d.skin?.id || '',
+          isConnected: true,
+          isFreeSlot: false,
+        }));
+        const freeSlots: EntryListSlot[] = [];
+        const cars = Array.isArray(occ?.cars) ? occ.cars : [];
+        let slotNum = assignedSlots.length + 1;
+        for (const c of cars) {
+          const free = Number(c.freeSlots ?? 0);
+          for (let i = 0; i < free; i++) {
+            freeSlots.push({
+              slotNumber: slotNum++,
+              driverName: 'Libre',
+              driverTeam: '',
+              driverNation: '',
+              carModel: c.name || c.id || 'Auto',
+              skin: '',
+              isConnected: false,
+              isFreeSlot: true,
+            });
+          }
+        }
+        return {
+          online: Boolean(srv?.online ?? occ?.running),
+          serverName: srv?.name || 'LATAM Simracing Alliance',
+          trackName: srv?.track?.name || srv?.track?.id || 'Circuito',
+          trackPreviewUrl: '/api/live/track.png',
+          trackLayoutUrl: '/api/live/map.png',
+          totalSlots: Number(occ?.slots ?? srv?.slots ?? assignedSlots.length + freeSlots.length),
+          assignedSlots,
+          freeSlots,
+          updatedAt: new Date(),
+        };
+      });
+    }
     const rawData = await this.fetchRawServerData();
     if (!rawData) {
       return {
@@ -445,6 +583,44 @@ export class EmperorService {
   }
 
   public async getChampionships(): Promise<ChampionshipSummary[]> {
+    if (emperorV1Client.isEnabled) {
+      return this.cachedV1('championships', 30000, async () => {
+        const res = await emperorV1Client.fetchJson<{ items?: any[] }>('/championships?limit=20');
+        if (!res || !Array.isArray(res.items)) return [];
+        const base = env.EMPEROR_WEB_URL.replace(/\/+$/, '');
+        return res.items.map((c) => ({
+          id: c.id,
+          name: c.name || 'Campeonato',
+          url: `${base}/championship/${c.id}`,
+          signUpUrl: `${base}/championship/${c.id}/sign-up`,
+          openEntrants: Boolean(c.openEntrants),
+          signUpEnabled: Boolean(c.signUp?.enabled),
+          numEvents: Number(c.events ?? 0),
+          numClasses: Array.isArray(c.classes) ? c.classes.length : 0,
+          numEntrants: 0,
+          progressPercent: Math.round(Number(c.progressPercent ?? 0)),
+          classes: (Array.isArray(c.classes) ? c.classes : []).map((cls: any) => ({
+            name: cls.name || 'General',
+            totalSlots: Number(cls.openSlots ?? 0),
+            registeredDrivers: [],
+            pointsTopPlaces: [],
+            bestLapPoints: 0,
+            polePoints: 0,
+          })),
+          events: c.nextEvent
+            ? [
+                {
+                  index: Number(c.nextEvent.number ?? 1),
+                  name: `Evento ${c.nextEvent.number ?? 1}`,
+                  trackName: typeof c.nextEvent.setup?.track === 'string' ? c.nextEvent.setup.track : '',
+                  completed: c.nextEvent.status === 'completed',
+                  scheduledDate: c.nextEvent.scheduledAt || undefined,
+                },
+              ]
+            : [],
+        }));
+      });
+    }
     const base = env.EMPEROR_WEB_URL.replace(/\/+$/, '');
 
     try {
@@ -572,6 +748,50 @@ export class EmperorService {
    * Obtiene el resumen completo de la última sesión con actividad registrada en `/results`.
    */
   public async getLatestSessionResult(): Promise<SessionResultSummary | null> {
+    if (emperorV1Client.isEnabled) {
+      return this.cachedV1('latestResult', 30000, async () => {
+        const list = await emperorV1Client.fetchJson<{ items?: any[] }>('/results?limit=5');
+        const first = list?.items?.find((it) => Number(it.laps ?? 0) > 0);
+        if (!first) return null;
+        const cls = await emperorV1Client.fetchJson<any>(
+          `/results/${encodeURIComponent(first.file)}/classification`,
+        );
+        const rows = Array.isArray(cls?.classification) ? cls.classification : [];
+        const base = env.EMPEROR_WEB_URL.replace(/\/+$/, '');
+        const standings: SessionStandingEntry[] = rows.map((r: any, idx: number) => ({
+          position: Number(r.position ?? idx + 1),
+          driverName: r.name || 'Piloto',
+          carModel: r.car?.name || r.car?.id || 'Auto',
+          bestLapMs: Number(r.bestLapMs ?? 0),
+          bestLapFormatted: r.bestLapMs > 0 ? this.formatMs(r.bestLapMs) : '—',
+          gapFormatted: idx === 0 ? '' : r.gapMs > 0 ? `+${(r.gapMs / 1000).toFixed(3)}` : '',
+          numLaps: Number(r.laps ?? 0),
+          incidentsCount:
+            Number(r.collisions?.collisionsWithCars ?? 0) +
+            Number(r.collisions?.collisionsWithEnvironment ?? 0),
+        }));
+        return {
+          fileName: first.file,
+          webUrl: `${base}/results/${first.file}`,
+          trackName: first.track?.name || first.track?.id || 'Circuito',
+          trackConfig: first.track?.layout || undefined,
+          trackPreviewUrl: '/api/live/track.png',
+          trackLayoutUrl: '/api/live/map.png',
+          sessionType: first.type || first.session || 'Sesión',
+          dateFormatted: first.date ? new Date(first.date).toLocaleString('es-AR') : '',
+          standings,
+          fastestLap: first.fastestLap
+            ? {
+                driverName: first.fastestLap.name || 'Piloto',
+                carModel: first.fastestLap.car?.name || first.fastestLap.car?.id || 'Auto',
+                lapFormatted: this.formatMs(first.fastestLap.ms),
+              }
+            : undefined,
+          totalLaps: Number(first.laps ?? 0),
+          totalIncidents: standings.reduce((acc, s) => acc + s.incidentsCount, 0),
+        };
+      });
+    }
     const base = env.EMPEROR_WEB_URL.replace(/\/+$/, '');
     const files = await this.getRecentResultFileNames(8);
 
@@ -691,6 +911,37 @@ export class EmperorService {
    * @param byCar Si es true, muestra el mejor tiempo de cada combinación Piloto + Auto. Si es false, solo el mejor tiempo absoluto de cada Piloto.
    */
   public async getTrackHotlaps(byCar = false): Promise<TrackHotlapsSummary | null> {
+    if (emperorV1Client.isEnabled) {
+      return this.cachedV1(`hotlaps_${byCar}`, 30000, async () => {
+        const srv = await emperorV1Client.fetchJson<any>('/server');
+        const trackId = srv?.session?.track?.id || srv?.track?.id || '';
+        const layout = srv?.session?.track?.layout || srv?.track?.layout || '';
+        const trackName = srv?.session?.track?.name || srv?.track?.name || trackId || 'Circuito';
+        const qs = new URLSearchParams({ limit: '50' });
+        if (trackId) qs.set('track', trackId);
+        if (layout) qs.set('layout', layout);
+        const rec = await emperorV1Client.fetchJson<{ total?: number; items?: any[] }>(
+          `/stats/records?${qs.toString()}`,
+        );
+        if (!rec || !Array.isArray(rec.items)) return null;
+        const leaderMs = rec.items[0]?.lapMs || 0;
+        const entries: HotlapEntry[] = rec.items.map((r, idx) => ({
+          rank: Number(r.position ?? idx + 1),
+          driverName: r.name || 'Piloto',
+          carModel: r.car?.name || r.car?.id || 'Auto',
+          bestLapMs: Number(r.lapMs ?? 0),
+          bestLapFormatted: this.formatMs(r.lapMs),
+          gapFormatted: idx === 0 || leaderMs <= 0 ? '' : `+${((r.lapMs - leaderMs) / 1000).toFixed(3)}`,
+          lapsCount: 1,
+        }));
+        return {
+          trackName,
+          trackPreviewUrl: '/api/live/track.png',
+          entries,
+          sessionsAnalyzed: Number(rec.total ?? entries.length),
+        };
+      });
+    }
     const base = env.EMPEROR_WEB_URL.replace(/\/+$/, '');
     const files = await this.getRecentResultFileNames(12);
     if (files.length === 0) return null;
