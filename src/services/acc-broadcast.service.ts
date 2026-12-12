@@ -135,6 +135,8 @@ class AccBroadcastService {
   private savedTrackCount = new Map<string, number>();
   private loadedTracks = new Set<string>();
   private tracksDir = path.resolve(process.cwd(), 'data', 'acc-tracks');
+  private carMovingOnTrack = new Map<number, boolean>();
+  private yellowSectorUntil = new Map<number, number>();
 
   constructor() {
     try {
@@ -281,14 +283,27 @@ class AccBroadcastService {
       0,
     );
 
+    const nowMs = Date.now();
     const bestSessionSplitsMs: [number, number, number] = [0, 0, 0];
-    const yellowSet = new Set<number>();
+    const activeCarIds = new Set<number>();
+
     for (const c of sorted) {
-      if (c.carLocation === 1 && c.kmh < 20) {
-        const sp = c.splinePosition || 0;
-        const sec = sp < 0.333 ? 1 : sp < 0.666 ? 2 : 3;
-        yellowSet.add(sec);
+      activeCarIds.add(c.carId);
+      const onTrack = c.carLocation === 1;
+      if (onTrack && c.kmh >= 35) {
+        this.carMovingOnTrack.set(c.carId, true);
+      } else if (!onTrack) {
+        this.carMovingOnTrack.set(c.carId, false);
       }
+
+      // Bandera amarilla real: auto que venía rodando en pista y cayó a < 20 km/h en pista
+      const wasMoving = this.carMovingOnTrack.get(c.carId) === true;
+      const sp = c.splinePosition || 0;
+      if (onTrack && wasMoving && c.kmh < 20 && sp > 0.01 && sp < 0.99) {
+        const sec = sp < 0.333 ? 1 : sp < 0.666 ? 2 : 3;
+        this.yellowSectorUntil.set(sec, nowMs + 5000);
+      }
+
       const spArr = Array.isArray(c.bestSplitsMs) ? c.bestSplitsMs : [];
       for (let i = 0; i < 3; i++) {
         const v = Number(spArr[i] ?? 0);
@@ -298,6 +313,16 @@ class AccBroadcastService {
       }
     }
 
+    for (const id of Array.from(this.carMovingOnTrack.keys())) {
+      if (!activeCarIds.has(id)) this.carMovingOnTrack.delete(id);
+    }
+    const yellowSectors: number[] = [];
+    for (const [sec, until] of this.yellowSectorUntil.entries()) {
+      if (nowMs < until) yellowSectors.push(sec);
+      else this.yellowSectorUntil.delete(sec);
+    }
+    yellowSectors.sort();
+
     const drivers: AccLiveDriver[] = sorted.map((c, idx) => {
       const [mapPercentX, mapPercentY] = toPercent(c.worldPosX || 0, c.worldPosY || 0);
       const splits = Array.isArray(c.bestSplitsMs) ? c.bestSplitsMs : [];
@@ -305,6 +330,12 @@ class AccBroadcastService {
       const deltaFormatted =
         c.deltaMs === 0 ? '0.000' : `${deltaSec > 0 ? '+' : ''}${deltaSec.toFixed(3)}`;
       const headingDeg = Math.round(((c.yaw || 0) * 180) / Math.PI);
+      const isInPits =
+        c.carLocation === 0 ||
+        c.carLocation === 2 ||
+        c.carLocation === 3 ||
+        c.carLocation === 4 ||
+        (c.kmh <= 2 && c.laps === 0 && (c.currentLapMs || 0) === 0);
 
       return {
         carId: c.carId,
@@ -315,7 +346,7 @@ class AccBroadcastService {
         position: c.position || idx + 1,
         kmh: Math.round(c.kmh || 0),
         gearDisplay: fmtGear(c.gear),
-        isInPits: c.carLocation !== 1,
+        isInPits,
         splinePct: Math.round((c.splinePosition || 0) * 1000) / 10,
         headingDeg,
         laps: c.laps || 0,
@@ -356,7 +387,7 @@ class AccBroadcastService {
       rainLevel: Math.round(payload.rainLevel ?? 0),
       bestSessionLapFormatted: fmtLap(payload.bestSessionLapMs || leaderBest),
       bestSessionSplitsMs,
-      yellowSectors: Array.from(yellowSet).sort(),
+      yellowSectors,
       trackPath,
       drivers,
     };

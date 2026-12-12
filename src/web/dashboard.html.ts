@@ -1794,44 +1794,53 @@ export const ACC_COMING_SOON_HTML = `<!DOCTYPE html>
       </div>
 
       <!-- LIVE TIMING + MINIMAPA EN VIVO (solo visible cuando hay señal Broadcast) -->
-      <section id="acc-live-panel" class="hidden lsa-panel2 rounded-lg p-4 sm:p-5 space-y-4 border-lsa-cyan/40">
-        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-lsa-wire pb-3">
-          <div>
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
-              <h2 id="acc-live-track" class="font-display italic font-bold text-xl text-white uppercase">—</h2>
-              <span id="acc-live-flag" class="text-[10px] font-bold px-2 py-0.5 rounded border uppercase bg-emerald-500/15 text-emerald-300 border-emerald-500/40">BANDERA VERDE</span>
+      <section id="acc-live-panel" class="hidden rounded-xl overflow-hidden border border-lsa-cyan/40 bg-[#0B1220] shadow-[0_0_40px_rgba(35,182,224,0.12)]">
+        <div class="tri"><i></i><i></i><i></i></div>
+        <div class="p-4 sm:p-6 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-4 border-b border-lsa-wire/80 pb-4">
+            <div class="space-y-1.5">
+              <div class="flex flex-wrap items-center gap-2.5">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-display font-bold uppercase tracking-widest bg-emerald-500/15 text-emerald-300 border border-emerald-500/40">
+                  <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                  EN VIVO
+                </span>
+                <h2 id="acc-live-track" class="font-display italic font-bold text-xl sm:text-2xl text-white uppercase tracking-wide">—</h2>
+                <span id="acc-live-flag" class="text-[10px] font-display font-bold px-2.5 py-0.5 rounded-full border uppercase tracking-wider bg-emerald-500/15 text-emerald-300 border-emerald-500/40">BANDERA VERDE</span>
+              </div>
+              <p id="acc-live-meta" class="text-xs font-mono text-lsa-mute flex flex-wrap items-center gap-x-3 gap-y-1">—</p>
             </div>
-            <p id="acc-live-meta" class="text-xs font-mono text-lsa-mute mt-0.5">—</p>
+            <div class="px-4 py-2 rounded-lg bg-[#060A13] border border-lsa-wire text-right font-mono">
+              <div class="text-[10px] font-display text-lsa-mute uppercase tracking-wider">Mejor Vuelta Sesión</div>
+              <div id="acc-live-best" class="text-lsa-cyan font-bold text-lg leading-tight">—</div>
+            </div>
           </div>
-          <div class="text-right font-mono text-xs">
-            <div class="text-lsa-mute uppercase">Mejor Vuelta Sesión</div>
-            <div id="acc-live-best" class="text-lsa-cyan font-bold text-base">—</div>
-          </div>
-        </div>
 
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          <div class="lg:col-span-5 bg-[#060A13] border border-lsa-wire rounded-lg p-3">
-            <div class="text-[10px] font-display uppercase tracking-wider text-lsa-mute mb-1">Mapa en Vivo (X/Y)</div>
-            <canvas id="acc-live-canvas" width="520" height="420" class="w-full h-auto block"></canvas>
-          </div>
-          <div class="lg:col-span-7 overflow-x-auto">
-            <table class="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr class="border-b border-lsa-wire text-lsa-mute font-display uppercase text-[11px] tracking-wider">
-                  <th class="py-2 pr-2">#</th>
-                  <th class="py-2 pr-3">Piloto</th>
-                  <th class="py-2 pr-2 text-right">Vel</th>
-                  <th class="py-2 pr-2 text-right">Actual</th>
-                  <th class="py-2 pr-2 text-right">Mejor</th>
-                  <th class="py-2 pr-2 text-right hidden md:table-cell">S1</th>
-                  <th class="py-2 pr-2 text-right hidden md:table-cell">S2</th>
-                  <th class="py-2 pr-2 text-right hidden md:table-cell">S3</th>
-                  <th class="py-2 text-right">Gap</th>
-                </tr>
-              </thead>
-              <tbody id="acc-live-tbody" class="divide-y divide-lsa-wire/60 font-mono"></tbody>
-            </table>
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <div class="lg:col-span-5 bg-[#060A13] border border-lsa-wire rounded-xl p-3.5 relative overflow-hidden">
+              <div class="flex items-center justify-between text-[10px] font-display uppercase tracking-widest text-lsa-mute mb-2">
+                <span>Mapa en Vivo (X/Y)</span>
+                <span class="text-lsa-cyan/80">60 FPS</span>
+              </div>
+              <canvas id="acc-live-canvas" width="520" height="420" class="w-full h-auto block"></canvas>
+            </div>
+            <div class="lg:col-span-7 bg-[#060A13]/60 border border-lsa-wire rounded-xl p-3 sm:p-4 overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="border-b border-lsa-wire text-lsa-mute font-display uppercase text-[11px] tracking-wider">
+                    <th class="py-2 pr-2">#</th>
+                    <th class="py-2 pr-3">Piloto</th>
+                    <th class="py-2 pr-2 text-right">Vel</th>
+                    <th class="py-2 pr-2 text-right">Actual</th>
+                    <th class="py-2 pr-2 text-right">Mejor</th>
+                    <th class="py-2 pr-2 text-right hidden md:table-cell">S1</th>
+                    <th class="py-2 pr-2 text-right hidden md:table-cell">S2</th>
+                    <th class="py-2 pr-2 text-right hidden md:table-cell">S3</th>
+                    <th class="py-2 text-right">Gap</th>
+                  </tr>
+                </thead>
+                <tbody id="acc-live-tbody" class="divide-y divide-lsa-wire/50 font-mono"></tbody>
+              </table>
+            </div>
           </div>
         </div>
       </section>
@@ -2103,25 +2112,34 @@ export const ACC_COMING_SOON_HTML = `<!DOCTYPE html>
             const txt = (d.splitsFormatted && d.splitsFormatted[i]) || '—';
             const ms = (d.splitsMs && d.splitsMs[i]) || 0;
             const isBest = ms > 0 && bestSplits[i] > 0 && ms <= bestSplits[i];
-            return \`<td class="py-2 pr-2 text-right hidden md:table-cell \${isBest ? 'text-purple-400 font-bold' : 'text-lsa-mute'}">\${escapeHtml(txt)}</td>\`;
+            return \`<td class="py-2.5 pr-2 text-right hidden md:table-cell \${isBest ? 'text-purple-400 font-bold' : 'text-lsa-mute'}">\${escapeHtml(txt)}</td>\`;
           }).join('');
+          const posBadge = d.position === 1
+            ? 'bg-lsa-gold/20 text-lsa-gold border-lsa-gold/40'
+            : d.position === 2
+              ? 'bg-slate-300/15 text-slate-200 border-slate-300/30'
+              : d.position === 3
+                ? 'bg-amber-600/20 text-amber-300 border-amber-500/40'
+                : 'bg-white/5 text-lsa-mute border-lsa-wire';
           return \`
-            <tr class="hover:bg-white/[0.03]">
-              <td class="py-2 pr-2 font-bold \${d.position === 1 ? 'text-lsa-gold' : 'text-white'}">\${d.position}</td>
-              <td class="py-2 pr-3 font-sans">
-                <div class="flex items-center gap-2">
-                  <span class="inline-block w-2.5 h-2.5 rounded-full" style="background:\${d.color}"></span>
-                  <span class="font-semibold text-white">\${escapeHtml(d.driverName)}</span>
-                  <span class="text-[10px] px-1 rounded bg-white/10 text-lsa-mute">#\${d.raceNumber}</span>
-                  \${d.isInPits ? '<span class="text-[10px] px-1 rounded bg-amber-500/20 text-amber-300">PIT</span>' : ''}
-                </div>
-                <div class="text-[11px] text-lsa-mute pl-4">\${escapeHtml(d.carModel)} • \${d.laps} v</div>
+            <tr class="hover:bg-white/[0.04] transition-colors \${d.isInPits ? 'opacity-75' : ''}">
+              <td class="py-2.5 pr-2">
+                <span class="inline-flex items-center justify-center w-6 h-6 rounded border text-[11px] font-bold \${posBadge}">\${d.position}</span>
               </td>
-              <td class="py-2 pr-2 text-right text-lsa-ink">\${d.kmh}</td>
-              <td class="py-2 pr-2 text-right text-white">\${escapeHtml(d.currentLapFormatted || '—')}</td>
-              <td class="py-2 pr-2 text-right font-bold text-lsa-cyan">\${escapeHtml(d.bestLapFormatted)}</td>
+              <td class="py-2.5 pr-3 font-sans">
+                <div class="flex items-center gap-2">
+                  <span class="inline-block w-2.5 h-2.5 rounded-full ring-2 ring-white/30" style="background:\${d.color}"></span>
+                  <span class="font-semibold text-white">\${escapeHtml(d.driverName)}</span>
+                  <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/10 text-lsa-ink">#\${d.raceNumber}</span>
+                  \${d.isInPits ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">PIT</span>' : ''}
+                </div>
+                <div class="text-[11px] text-lsa-mute pl-4 mt-0.5">\${escapeHtml(d.carModel)} • \${d.laps} v</div>
+              </td>
+              <td class="py-2.5 pr-2 text-right text-lsa-ink">\${d.kmh} <span class="text-[10px] text-lsa-mute">km/h</span></td>
+              <td class="py-2.5 pr-2 text-right text-white">\${escapeHtml(d.currentLapFormatted || '—')}</td>
+              <td class="py-2.5 pr-2 text-right font-bold text-lsa-cyan">\${escapeHtml(d.bestLapFormatted)}</td>
               \${splitCells}
-              <td class="py-2 text-right text-lsa-mute">\${escapeHtml(d.gapFormatted || '—')}</td>
+              <td class="py-2.5 text-right text-lsa-mute">\${escapeHtml(d.gapFormatted || '—')}</td>
             </tr>
           \`;
         }).join('');
@@ -2641,25 +2659,34 @@ export const MAINTENANCE_HTML = `<!DOCTYPE html>
             const txt = (d.splitsFormatted && d.splitsFormatted[i]) || '—';
             const ms = (d.splitsMs && d.splitsMs[i]) || 0;
             const isBest = ms > 0 && bestSplits[i] > 0 && ms <= bestSplits[i];
-            return \`<td class="py-2 pr-2 text-right hidden md:table-cell \${isBest ? 'text-purple-400 font-bold' : 'text-lsa-mute'}">\${escapeHtml(txt)}</td>\`;
+            return \`<td class="py-2.5 pr-2 text-right hidden md:table-cell \${isBest ? 'text-purple-400 font-bold' : 'text-lsa-mute'}">\${escapeHtml(txt)}</td>\`;
           }).join('');
+          const posBadge = d.position === 1
+            ? 'bg-lsa-gold/20 text-lsa-gold border-lsa-gold/40'
+            : d.position === 2
+              ? 'bg-slate-300/15 text-slate-200 border-slate-300/30'
+              : d.position === 3
+                ? 'bg-amber-600/20 text-amber-300 border-amber-500/40'
+                : 'bg-white/5 text-lsa-mute border-lsa-wire';
           return \`
-            <tr class="hover:bg-white/[0.03]">
-              <td class="py-2 pr-2 font-bold \${d.position === 1 ? 'text-lsa-gold' : 'text-white'}">\${d.position}</td>
-              <td class="py-2 pr-3 font-sans">
-                <div class="flex items-center gap-2">
-                  <span class="inline-block w-2.5 h-2.5 rounded-full" style="background:\${d.color}"></span>
-                  <span class="font-semibold text-white">\${escapeHtml(d.driverName)}</span>
-                  <span class="text-[10px] px-1 rounded bg-white/10 text-lsa-mute">#\${d.raceNumber}</span>
-                  \${d.isInPits ? '<span class="text-[10px] px-1 rounded bg-amber-500/20 text-amber-300">PIT</span>' : ''}
-                </div>
-                <div class="text-[11px] text-lsa-mute pl-4">\${escapeHtml(d.carModel)} • \${d.laps} v</div>
+            <tr class="hover:bg-white/[0.04] transition-colors \${d.isInPits ? 'opacity-75' : ''}">
+              <td class="py-2.5 pr-2">
+                <span class="inline-flex items-center justify-center w-6 h-6 rounded border text-[11px] font-bold \${posBadge}">\${d.position}</span>
               </td>
-              <td class="py-2 pr-2 text-right text-lsa-ink">\${d.kmh}</td>
-              <td class="py-2 pr-2 text-right text-white">\${escapeHtml(d.currentLapFormatted || '—')}</td>
-              <td class="py-2 pr-2 text-right font-bold text-lsa-cyan">\${escapeHtml(d.bestLapFormatted)}</td>
+              <td class="py-2.5 pr-3 font-sans">
+                <div class="flex items-center gap-2">
+                  <span class="inline-block w-2.5 h-2.5 rounded-full ring-2 ring-white/30" style="background:\${d.color}"></span>
+                  <span class="font-semibold text-white">\${escapeHtml(d.driverName)}</span>
+                  <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/10 text-lsa-ink">#\${d.raceNumber}</span>
+                  \${d.isInPits ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">PIT</span>' : ''}
+                </div>
+                <div class="text-[11px] text-lsa-mute pl-4 mt-0.5">\${escapeHtml(d.carModel)} • \${d.laps} v</div>
+              </td>
+              <td class="py-2.5 pr-2 text-right text-lsa-ink">\${d.kmh} <span class="text-[10px] text-lsa-mute">km/h</span></td>
+              <td class="py-2.5 pr-2 text-right text-white">\${escapeHtml(d.currentLapFormatted || '—')}</td>
+              <td class="py-2.5 pr-2 text-right font-bold text-lsa-cyan">\${escapeHtml(d.bestLapFormatted)}</td>
               \${splitCells}
-              <td class="py-2 text-right text-lsa-mute">\${escapeHtml(d.gapFormatted || '—')}</td>
+              <td class="py-2.5 text-right text-lsa-mute">\${escapeHtml(d.gapFormatted || '—')}</td>
             </tr>
           \`;
         }).join('');
