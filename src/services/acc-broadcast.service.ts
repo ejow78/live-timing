@@ -1,0 +1,374 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
+export interface AccBroadcastCarPayload {
+  carId: number;
+  raceNumber: number;
+  driverName: string;
+  teamName?: string;
+  carModel?: string;
+  position: number;
+  cupPosition?: number;
+  kmh: number;
+  gear: number;
+  worldPosX: number;
+  worldPosY: number;
+  yaw: number;
+  splinePosition: number;
+  carLocation: number; // 0=None, 1=Track, 2=Pitlane, 3=PitEntry, 4=PitExit
+  laps: number;
+  deltaMs: number;
+  bestLapMs: number;
+  lastLapMs: number;
+  currentLapMs: number;
+  bestSplitsMs?: number[];
+  lastSplitsMs?: number[];
+}
+
+export interface AccBroadcastIngestPayload {
+  trackName?: string;
+  trackMeters?: number;
+  sessionType?: string;
+  phase?: string;
+  timeLeftMs?: number;
+  ambientTemp?: number;
+  trackTemp?: number;
+  rainLevel?: number;
+  wetness?: number;
+  bestSessionLapMs?: number;
+  cars: AccBroadcastCarPayload[];
+}
+
+export interface AccLiveDriver {
+  carId: number;
+  raceNumber: number;
+  driverName: string;
+  teamName: string;
+  carModel: string;
+  position: number;
+  kmh: number;
+  gearDisplay: string;
+  isInPits: boolean;
+  splinePct: number;
+  headingDeg: number;
+  laps: number;
+  bestLapFormatted: string;
+  lastLapFormatted: string;
+  currentLapFormatted: string;
+  deltaFormatted: string;
+  gapFormatted: string;
+  splitsFormatted: [string, string, string];
+  splitsMs: [number, number, number];
+  mapPercentX: number;
+  mapPercentY: number;
+  color: string;
+}
+
+export interface AccLiveState {
+  liveConnected: boolean;
+  lastIngestAt: string;
+  trackName: string;
+  trackMeters: number;
+  sessionType: string;
+  phase: string;
+  timeLeftFormatted: string;
+  ambientTemp: number;
+  trackTemp: number;
+  rainLevel: number;
+  bestSessionLapFormatted: string;
+  bestSessionSplitsMs: [number, number, number];
+  yellowSectors: number[];
+  trackPath: Array<[number, number]>;
+  drivers: AccLiveDriver[];
+}
+
+type AccListener = (state: AccLiveState) => void;
+
+const CAR_COLORS = [
+  '#23B6E0',
+  '#F2B92B',
+  '#E3261B',
+  '#10b981',
+  '#a855f7',
+  '#f97316',
+  '#ec4899',
+  '#84cc16',
+  '#06b6d4',
+  '#3b82f6',
+];
+
+function fmtLap(ms: number | undefined): string {
+  if (!ms || ms <= 0 || ms >= 2_000_000_000) return '—';
+  const sec = Math.floor(ms / 1000);
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  const rem = Math.floor(ms % 1000);
+  return `${m}:${String(s).padStart(2, '0')}.${String(rem).padStart(3, '0')}`;
+}
+
+function fmtSplit(ms: number | undefined): string {
+  if (!ms || ms <= 0 || ms >= 2_000_000_000) return '—';
+  return (ms / 1000).toFixed(3);
+}
+
+function fmtTimeLeft(ms: number | undefined): string {
+  if (!ms || ms <= 0) return '00:00';
+  const totalSec = Math.floor(ms / 1000);
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+function fmtGear(gear: number): string {
+  if (gear <= 0) return 'R';
+  if (gear === 1) return 'N';
+  return String(gear - 1);
+}
+
+class AccBroadcastService {
+  private listeners = new Set<AccListener>();
+  private lastIngestMs = 0;
+  private boundsByTrack = new Map<string, { minX: number; maxX: number; minY: number; maxY: number }>();
+  private splineBucketsByTrack = new Map<string, Map<number, [number, number]>>();
+  private savedTracks = new Set<string>();
+  private loadedTracks = new Set<string>();
+  private tracksDir = path.resolve(process.cwd(), 'data', 'acc-tracks');
+
+  constructor() {
+    try {
+      if (!fs.existsSync(this.tracksDir)) {
+        fs.mkdirSync(this.tracksDir, { recursive: true });
+      }
+    } catch {
+      // Ignorar si no se puede crear el directorio
+    }
+  }
+
+  private getTrackFilePath(trackKey: string): string {
+    const safe = trackKey.toLowerCase().replace(/[^a-z0-9_-]+/g, '_');
+    return path.join(this.tracksDir, `${safe}.json`);
+  }
+
+  private ensureTrackLoaded(trackKey: string): void {
+    if (this.loadedTracks.has(trackKey)) return;
+    this.loadedTracks.add(trackKey);
+    try {
+      const file = this.getTrackFilePath(trackKey);
+      if (!fs.existsSync(file)) return;
+      const raw = JSON.parse(fs.readFileSync(file, 'utf8')) as {
+        bounds?: { minX: number; maxX: number; minY: number; maxY: number };
+        buckets?: Array<[number, [number, number]]>;
+      };
+      if (raw.bounds) {
+        this.boundsByTrack.set(trackKey, raw.bounds);
+      }
+      if (Array.isArray(raw.buckets)) {
+        this.splineBucketsByTrack.set(trackKey, new Map(raw.buckets));
+        if (raw.buckets.length >= 180) {
+          this.savedTracks.add(trackKey);
+        }
+      }
+    } catch {
+      // Ignorar archivo corrupto
+    }
+  }
+
+  private persistTrackIfComplete(trackKey: string): void {
+    if (this.savedTracks.has(trackKey)) return;
+    const bounds = this.boundsByTrack.get(trackKey);
+    const buckets = this.splineBucketsByTrack.get(trackKey);
+    if (!bounds || !buckets || buckets.size < 180) return;
+
+    this.savedTracks.add(trackKey);
+    try {
+      const file = this.getTrackFilePath(trackKey);
+      const payload = JSON.stringify({
+        trackName: trackKey,
+        bounds,
+        buckets: Array.from(buckets.entries()).sort((a, b) => a[0] - b[0]),
+      });
+      fs.promises.writeFile(file, payload, 'utf8').catch(() => null);
+    } catch {
+      // Ignorar error de escritura
+    }
+  }
+
+  private currentState: AccLiveState = {
+    liveConnected: false,
+    lastIngestAt: '',
+    trackName: '',
+    trackMeters: 0,
+    sessionType: 'Esperando señal',
+    phase: '',
+    timeLeftFormatted: '--:--',
+    ambientTemp: 20,
+    trackTemp: 25,
+    rainLevel: 0,
+    bestSessionLapFormatted: '—',
+    bestSessionSplitsMs: [0, 0, 0],
+    yellowSectors: [],
+    trackPath: [],
+    drivers: [],
+  };
+
+  public getState(): AccLiveState {
+    const isFresh = this.lastIngestMs > 0 && Date.now() - this.lastIngestMs < 10_000;
+    return {
+      ...this.currentState,
+      liveConnected: isFresh,
+    };
+  }
+
+  public subscribe(listener: AccListener): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  public ingest(payload: AccBroadcastIngestPayload): void {
+    this.lastIngestMs = Date.now();
+    const trackKey = (payload.trackName || 'acc_track').trim();
+    this.ensureTrackLoaded(trackKey);
+    const cars = Array.isArray(payload.cars) ? payload.cars : [];
+
+    // Actualizar bounding box dinámico y traza del circuito indexada por splinePosition (200 buckets)
+    let bounds = this.boundsByTrack.get(trackKey);
+    let buckets = this.splineBucketsByTrack.get(trackKey);
+    if (!buckets) {
+      buckets = new Map<number, [number, number]>();
+      this.splineBucketsByTrack.set(trackKey, buckets);
+    }
+
+    for (const c of cars) {
+      if (c.worldPosX === 0 && c.worldPosY === 0) continue;
+      if (!bounds) {
+        bounds = { minX: c.worldPosX, maxX: c.worldPosX, minY: c.worldPosY, maxY: c.worldPosY };
+        this.boundsByTrack.set(trackKey, bounds);
+      } else {
+        bounds.minX = Math.min(bounds.minX, c.worldPosX);
+        bounds.maxX = Math.max(bounds.maxX, c.worldPosX);
+        bounds.minY = Math.min(bounds.minY, c.worldPosY);
+        bounds.maxY = Math.max(bounds.maxY, c.worldPosY);
+      }
+
+      if (c.carLocation === 1 && c.splinePosition >= 0 && c.splinePosition <= 1) {
+        const bucket = Math.min(199, Math.max(0, Math.floor(c.splinePosition * 200)));
+        if (!buckets.has(bucket)) {
+          buckets.set(bucket, [c.worldPosX, c.worldPosY]);
+        }
+      }
+    }
+
+    const toPercent = (x: number, y: number): [number, number] => {
+      if (!bounds) return [50, 50];
+      const spanX = Math.max(10, bounds.maxX - bounds.minX);
+      const spanY = Math.max(10, bounds.maxY - bounds.minY);
+      const scale = Math.max(spanX, spanY);
+      const padX = (scale - spanX) / 2;
+      const padY = (scale - spanY) / 2;
+      const px = 6 + ((x - bounds.minX + padX) / scale) * 88;
+      const py = 6 + ((y - bounds.minY + padY) / scale) * 88;
+      return [Math.round(px * 100) / 100, Math.round(py * 100) / 100];
+    };
+
+    const sorted = [...cars].sort((a, b) => (a.position || 999) - (b.position || 999));
+    const leaderBest = sorted.reduce(
+      (min, c) => (c.bestLapMs > 0 && (min === 0 || c.bestLapMs < min) ? c.bestLapMs : min),
+      0,
+    );
+
+    const bestSessionSplitsMs: [number, number, number] = [0, 0, 0];
+    const yellowSet = new Set<number>();
+    for (const c of sorted) {
+      if (c.carLocation === 1 && c.kmh < 20) {
+        const sp = c.splinePosition || 0;
+        const sec = sp < 0.333 ? 1 : sp < 0.666 ? 2 : 3;
+        yellowSet.add(sec);
+      }
+      const spArr = Array.isArray(c.bestSplitsMs) ? c.bestSplitsMs : [];
+      for (let i = 0; i < 3; i++) {
+        const v = Number(spArr[i] ?? 0);
+        if (v > 0 && v < 2_000_000_000 && (bestSessionSplitsMs[i] === 0 || v < bestSessionSplitsMs[i]!)) {
+          bestSessionSplitsMs[i] = v;
+        }
+      }
+    }
+
+    const drivers: AccLiveDriver[] = sorted.map((c, idx) => {
+      const [mapPercentX, mapPercentY] = toPercent(c.worldPosX || 0, c.worldPosY || 0);
+      const splits = Array.isArray(c.bestSplitsMs) ? c.bestSplitsMs : [];
+      const deltaSec = (c.deltaMs || 0) / 1000;
+      const deltaFormatted =
+        c.deltaMs === 0 ? '0.000' : `${deltaSec > 0 ? '+' : ''}${deltaSec.toFixed(3)}`;
+      const headingDeg = Math.round(((c.yaw || 0) * 180) / Math.PI);
+
+      return {
+        carId: c.carId,
+        raceNumber: c.raceNumber || c.carId,
+        driverName: c.driverName || `Auto #${c.raceNumber || c.carId}`,
+        teamName: c.teamName || '',
+        carModel: c.carModel || 'GT3',
+        position: c.position || idx + 1,
+        kmh: Math.round(c.kmh || 0),
+        gearDisplay: fmtGear(c.gear),
+        isInPits: c.carLocation !== 1,
+        splinePct: Math.round((c.splinePosition || 0) * 1000) / 10,
+        headingDeg,
+        laps: c.laps || 0,
+        bestLapFormatted: fmtLap(c.bestLapMs),
+        lastLapFormatted: fmtLap(c.lastLapMs),
+        currentLapFormatted: fmtLap(c.currentLapMs),
+        deltaFormatted,
+        gapFormatted:
+          idx === 0 || leaderBest <= 0 || !c.bestLapMs || c.bestLapMs <= leaderBest
+            ? ''
+            : `+${((c.bestLapMs - leaderBest) / 1000).toFixed(3)}`,
+        splitsFormatted: [fmtSplit(splits[0]), fmtSplit(splits[1]), fmtSplit(splits[2])],
+        splitsMs: [Number(splits[0] ?? 0), Number(splits[1] ?? 0), Number(splits[2] ?? 0)],
+        mapPercentX,
+        mapPercentY,
+        color: CAR_COLORS[idx % CAR_COLORS.length]!,
+      };
+    });
+
+    this.persistTrackIfComplete(trackKey);
+
+    const sortedBuckets = Array.from(buckets.entries())
+      .sort((a, b) => a[0] - b[0])
+      .map(([, pt]) => toPercent(pt[0], pt[1]));
+    const trackPath =
+      sortedBuckets.length >= 160 ? [...sortedBuckets, sortedBuckets[0]!] : sortedBuckets;
+
+    this.currentState = {
+      liveConnected: true,
+      lastIngestAt: new Date().toISOString(),
+      trackName: trackKey,
+      trackMeters: payload.trackMeters || 0,
+      sessionType: payload.sessionType || 'Sesión',
+      phase: payload.phase || '',
+      timeLeftFormatted: fmtTimeLeft(payload.timeLeftMs),
+      ambientTemp: Math.round(payload.ambientTemp ?? 20),
+      trackTemp: Math.round(payload.trackTemp ?? 25),
+      rainLevel: Math.round(payload.rainLevel ?? 0),
+      bestSessionLapFormatted: fmtLap(payload.bestSessionLapMs || leaderBest),
+      bestSessionSplitsMs,
+      yellowSectors: Array.from(yellowSet).sort(),
+      trackPath,
+      drivers,
+    };
+
+    const snapshot = this.getState();
+    for (const listener of this.listeners) {
+      try {
+        listener(snapshot);
+      } catch {
+        // Ignorar listener con error
+      }
+    }
+  }
+}
+
+export const accBroadcastService = new AccBroadcastService();

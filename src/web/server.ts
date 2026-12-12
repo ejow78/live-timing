@@ -2,10 +2,12 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { WebSocketServer } from 'ws';
 import { env } from '../config/env.js';
 import { emperorV1Client } from '../services/emperor-v1.client.js';
 import { emperorService } from '../services/emperor.service.js';
 import { accResultsService } from '../services/acc-results.service.js';
+import { accBroadcastService, type AccBroadcastIngestPayload } from '../services/acc-broadcast.service.js';
 import { liveTimingService } from '../services/livetiming.service.js';
 import { sessionsService } from '../services/sessions.service.js';
 import { tablesService, type CustomTable } from '../services/tables.service.js';
@@ -28,7 +30,7 @@ export function startWebServer(discordClient: any = null): http.Server {
 
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-admin-password');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-admin-password, x-broadcast-secret');
 
     if (req.method === 'OPTIONS') {
       res.writeHead(204);
@@ -219,6 +221,43 @@ export function startWebServer(discordClient: any = null): http.Server {
         return;
       }
 
+      // 4c. Live Timing en tiempo real de ACC (Broadcast ingest + SSE)
+      if (req.method === 'POST' && pathname === '/api/acc/broadcast/ingest') {
+        const secret = req.headers['x-broadcast-secret'];
+        if (secret !== env.ACC_BROADCAST_SECRET) {
+          res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify({ error: 'Secret de broadcast inválido' }));
+          return;
+        }
+        const body = await readJsonBody<AccBroadcastIngestPayload>(req);
+        accBroadcastService.ingest(body);
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ok: true }));
+        return;
+      }
+
+      if (req.method === 'GET' && pathname === '/api/acc/live') {
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify(accBroadcastService.getState()));
+        return;
+      }
+
+      if (req.method === 'GET' && pathname === '/api/acc/live/stream') {
+        res.writeHead(200, {
+          'Content-Type': 'text/event-stream; charset=utf-8',
+          'Cache-Control': 'no-cache, no-transform',
+          Connection: 'keep-alive',
+        });
+        res.write(`data: ${JSON.stringify(accBroadcastService.getState())}\n\n`);
+        const unsubscribe = accBroadcastService.subscribe((state) => {
+          res.write(`data: ${JSON.stringify(state)}\n\n`);
+        });
+        req.on('close', () => {
+          unsubscribe();
+        });
+        return;
+      }
+
       // 5. Obtener todas las tablas (AC y ACC)
       if (req.method === 'GET' && pathname === '/api/tables') {
         const tables = await tablesService.getAllTables();
@@ -285,6 +324,36 @@ export function startWebServer(discordClient: any = null): http.Server {
       console.error('Error en servidor web:', error);
       res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify({ error: 'Error interno del servidor' }));
+    }
+  });
+
+  const wss = new WebSocketServer({ noServer: true });
+
+  server.on('upgrade', (req, socket, head) => {
+    try {
+      const reqUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+      if (reqUrl.pathname !== '/api/acc/broadcast/ws') {
+        socket.destroy();
+        return;
+      }
+      const secret = reqUrl.searchParams.get('secret') || req.headers['x-broadcast-secret'];
+      if (secret !== env.ACC_BROADCAST_SECRET) {
+        socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
+        socket.destroy();
+        return;
+      }
+      wss.handleUpgrade(req, socket, head, (ws) => {
+        ws.on('message', (data) => {
+          try {
+            const payload = JSON.parse(String(data)) as AccBroadcastIngestPayload;
+            accBroadcastService.ingest(payload);
+          } catch {
+            // Ignorar payload inválido
+          }
+        });
+      });
+    } catch {
+      socket.destroy();
     }
   });
 

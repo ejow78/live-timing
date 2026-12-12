@@ -1785,12 +1785,54 @@ export const ACC_COMING_SOON_HTML = `<!DOCTYPE html>
           </h1>
         </div>
         <div class="flex flex-wrap items-center gap-2" id="acc-filters">
+          <span id="acc-live-badge" class="px-3 py-1.5 rounded text-xs font-mono border border-lsa-wire bg-lsa-deck2 text-lsa-mute">● Broadcast Offline</span>
           <button data-filter="ALL" class="acc-filter-btn px-3 py-1.5 rounded text-xs font-display uppercase tracking-wider bg-lsa-cyan text-slate-950 font-bold">Todas</button>
           <button data-filter="Race" class="acc-filter-btn px-3 py-1.5 rounded text-xs font-display uppercase tracking-wider bg-lsa-deck2 text-lsa-mute border border-lsa-wire hover:text-white">Carrera</button>
           <button data-filter="Qualifying" class="acc-filter-btn px-3 py-1.5 rounded text-xs font-display uppercase tracking-wider bg-lsa-deck2 text-lsa-mute border border-lsa-wire hover:text-white">Qualy</button>
           <button data-filter="Practice" class="acc-filter-btn px-3 py-1.5 rounded text-xs font-display uppercase tracking-wider bg-lsa-deck2 text-lsa-mute border border-lsa-wire hover:text-white">Práctica</button>
         </div>
       </div>
+
+      <!-- LIVE TIMING + MINIMAPA EN VIVO (solo visible cuando hay señal Broadcast) -->
+      <section id="acc-live-panel" class="hidden lsa-panel2 rounded-lg p-4 sm:p-5 space-y-4 border-lsa-cyan/40">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-lsa-wire pb-3">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              <h2 id="acc-live-track" class="font-display italic font-bold text-xl text-white uppercase">—</h2>
+              <span id="acc-live-flag" class="text-[10px] font-bold px-2 py-0.5 rounded border uppercase bg-emerald-500/15 text-emerald-300 border-emerald-500/40">BANDERA VERDE</span>
+            </div>
+            <p id="acc-live-meta" class="text-xs font-mono text-lsa-mute mt-0.5">—</p>
+          </div>
+          <div class="text-right font-mono text-xs">
+            <div class="text-lsa-mute uppercase">Mejor Vuelta Sesión</div>
+            <div id="acc-live-best" class="text-lsa-cyan font-bold text-base">—</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <div class="lg:col-span-5 bg-[#060A13] border border-lsa-wire rounded-lg p-3">
+            <canvas id="acc-live-canvas" width="520" height="420" class="w-full h-auto block"></canvas>
+          </div>
+          <div class="lg:col-span-7 overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-lsa-wire text-lsa-mute font-display uppercase text-[11px] tracking-wider">
+                  <th class="py-2 pr-2">#</th>
+                  <th class="py-2 pr-3">Piloto</th>
+                  <th class="py-2 pr-3 text-right">Vel</th>
+                  <th class="py-2 pr-3 text-right">Vueltas</th>
+                  <th class="py-2 pr-3 text-right">Mejor</th>
+                  <th class="py-2 pr-3 text-right hidden md:table-cell">S1 / S2 / S3</th>
+                  <th class="py-2 pr-3 text-right">Última</th>
+                  <th class="py-2 text-right">Gap</th>
+                </tr>
+              </thead>
+              <tbody id="acc-live-tbody" class="divide-y divide-lsa-wire/60 font-mono"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <section class="lg:col-span-4 lsa-panel2 rounded-lg p-4 space-y-3 max-h-[75vh] overflow-y-auto">
@@ -1979,6 +2021,172 @@ export const ACC_COMING_SOON_HTML = `<!DOCTYPE html>
       } catch {
         document.getElementById('acc-sessions-list').innerHTML = '<div class="py-6 text-center text-rose-400">Error al conectar con la API de ACC.</div>';
       }
+
+      // Conectar al stream SSE de Broadcast en vivo con interpolación a 60 FPS
+      const livePanel = document.getElementById('acc-live-panel');
+      const liveBadge = document.getElementById('acc-live-badge');
+      const liveFlag = document.getElementById('acc-live-flag');
+      const canvas = document.getElementById('acc-live-canvas');
+      const ctx = canvas ? canvas.getContext('2d') : null;
+
+      let latestLiveState = null;
+      let lastTickTime = performance.now();
+      let interpDuration = 500;
+      const carAnim = new Map();
+
+      function renderAccLive(state) {
+        if (!state || !state.liveConnected) {
+          latestLiveState = null;
+          livePanel.classList.add('hidden');
+          liveBadge.textContent = '● Broadcast Offline';
+          liveBadge.className = 'px-3 py-1.5 rounded text-xs font-mono border border-lsa-wire bg-lsa-deck2 text-lsa-mute';
+          return;
+        }
+
+        const nowPerf = performance.now();
+        if (latestLiveState && nowPerf - lastTickTime > 80) {
+          interpDuration = Math.min(1200, Math.max(200, nowPerf - lastTickTime));
+        }
+        lastTickTime = nowPerf;
+        latestLiveState = state;
+
+        const drivers = state.drivers || [];
+        drivers.forEach((d) => {
+          const prev = carAnim.get(d.carId);
+          if (!prev) {
+            carAnim.set(d.carId, {
+              fromX: d.mapPercentX, fromY: d.mapPercentY,
+              toX: d.mapPercentX, toY: d.mapPercentY,
+              curX: d.mapPercentX, curY: d.mapPercentY,
+              headingDeg: d.headingDeg || 0,
+              color: d.color, raceNumber: d.raceNumber, isInPits: d.isInPits,
+            });
+          } else {
+            prev.fromX = prev.curX;
+            prev.fromY = prev.curY;
+            prev.toX = d.mapPercentX;
+            prev.toY = d.mapPercentY;
+            prev.headingDeg = d.headingDeg || 0;
+            prev.color = d.color;
+            prev.raceNumber = d.raceNumber;
+            prev.isInPits = d.isInPits;
+          }
+        });
+
+        livePanel.classList.remove('hidden');
+        liveBadge.textContent = '● EN VIVO (' + drivers.length + ')';
+        liveBadge.className = 'px-3 py-1.5 rounded text-xs font-mono border border-emerald-500/40 bg-emerald-500/15 text-emerald-300 font-bold';
+
+        const ySecs = state.yellowSectors || [];
+        if (ySecs.length > 0) {
+          liveFlag.textContent = 'BANDERA AMARILLA — SECTOR ' + ySecs.join(', ');
+          liveFlag.className = 'text-[10px] font-bold px-2 py-0.5 rounded border uppercase bg-amber-500/20 text-amber-300 border-amber-500/50 animate-pulse';
+        } else {
+          liveFlag.textContent = 'BANDERA VERDE';
+          liveFlag.className = 'text-[10px] font-bold px-2 py-0.5 rounded border uppercase bg-emerald-500/15 text-emerald-300 border-emerald-500/40';
+        }
+
+        document.getElementById('acc-live-track').textContent = (state.trackName || 'ACC').toUpperCase() + ' — ' + (state.sessionType || '');
+        document.getElementById('acc-live-meta').textContent =
+          'Restante: ' + (state.timeLeftFormatted || '--:--') +
+          ' • Aire: ' + state.ambientTemp + '°C • Pista: ' + state.trackTemp + '°C' +
+          (state.rainLevel > 0 ? ' • Lluvia: ' + state.rainLevel + '%' : '');
+        document.getElementById('acc-live-best').textContent = state.bestSessionLapFormatted || '—';
+
+        const bestSplits = state.bestSessionSplitsMs || [0, 0, 0];
+        const tbody = document.getElementById('acc-live-tbody');
+        tbody.innerHTML = drivers.map((d) => {
+          const spHtml = (d.splitsFormatted || ['—', '—', '—']).map((txt, i) => {
+            const ms = (d.splitsMs && d.splitsMs[i]) || 0;
+            const isBest = ms > 0 && bestSplits[i] > 0 && ms <= bestSplits[i];
+            return \`<span class="\${isBest ? 'text-purple-400 font-bold' : ''}">\${escapeHtml(txt)}</span>\`;
+          }).join(' / ');
+          return \`
+            <tr class="hover:bg-white/[0.03]">
+              <td class="py-2 pr-2 font-bold \${d.position === 1 ? 'text-lsa-gold' : 'text-white'}">\${d.position}</td>
+              <td class="py-2 pr-3 font-sans">
+                <div class="flex items-center gap-2">
+                  <span class="inline-block w-2.5 h-2.5 rounded-full" style="background:\${d.color}"></span>
+                  <span class="font-semibold text-white">\${escapeHtml(d.driverName)}</span>
+                  <span class="text-[10px] px-1 rounded bg-white/10 text-lsa-mute">#\${d.raceNumber}</span>
+                  \${d.isInPits ? '<span class="text-[10px] px-1 rounded bg-amber-500/20 text-amber-300">PIT</span>' : ''}
+                </div>
+                <div class="text-[11px] text-lsa-mute pl-4">\${escapeHtml(d.carModel)}</div>
+              </td>
+              <td class="py-2 pr-3 text-right text-lsa-ink">\${d.kmh} km/h</td>
+              <td class="py-2 pr-3 text-right text-white">\${d.laps}</td>
+              <td class="py-2 pr-3 text-right font-bold text-lsa-cyan">\${escapeHtml(d.bestLapFormatted)}</td>
+              <td class="py-2 pr-3 text-right text-lsa-mute hidden md:table-cell">\${spHtml}</td>
+              <td class="py-2 pr-3 text-right text-lsa-mute">\${escapeHtml(d.lastLapFormatted)}</td>
+              <td class="py-2 text-right text-lsa-mute">\${escapeHtml(d.gapFormatted || '—')}</td>
+            </tr>
+          \`;
+        }).join('');
+      }
+
+      function drawCanvasLoop(nowPerf) {
+        if (ctx && canvas && latestLiveState && latestLiveState.liveConnected) {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          const pathPts = latestLiveState.trackPath || [];
+          if (pathPts.length > 2) {
+            ctx.strokeStyle = '#1D2940';
+            ctx.lineWidth = 6;
+            ctx.lineJoin = 'round';
+            ctx.beginPath();
+            pathPts.forEach((pt, i) => {
+              const x = (pt[0] / 100) * canvas.width;
+              const y = (pt[1] / 100) * canvas.height;
+              if (i === 0) ctx.moveTo(x, y);
+              else ctx.lineTo(x, y);
+            });
+            ctx.stroke();
+          }
+
+          const t = Math.min(1, Math.max(0, (nowPerf - lastTickTime) / interpDuration));
+          const activeIds = new Set((latestLiveState.drivers || []).map((d) => d.carId));
+          carAnim.forEach((c, carId) => {
+            if (!activeIds.has(carId)) return;
+            c.curX = c.fromX + (c.toX - c.fromX) * t;
+            c.curY = c.fromY + (c.toY - c.fromY) * t;
+            const x = (c.curX / 100) * canvas.width;
+            const y = (c.curY / 100) * canvas.height;
+
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate((c.headingDeg * Math.PI) / 180);
+            ctx.fillStyle = c.color || '#23B6E0';
+            ctx.beginPath();
+            const r = c.isInPits ? 4 : 6;
+            ctx.moveTo(r + 3, 0);
+            ctx.lineTo(-r, -r + 1);
+            ctx.lineTo(-r + 2, 0);
+            ctx.lineTo(-r, r - 1);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+
+            ctx.font = 'bold 11px monospace';
+            ctx.fillStyle = '#E8EEF7';
+            ctx.fillText('#' + c.raceNumber, x + 9, y + 4);
+          });
+        }
+        requestAnimationFrame(drawCanvasLoop);
+      }
+      requestAnimationFrame(drawCanvasLoop);
+
+      function connectAccSse() {
+        try {
+          const es = new EventSource('/api/acc/live/stream');
+          es.onmessage = (ev) => {
+            try { renderAccLive(JSON.parse(ev.data)); } catch {}
+          };
+          es.onerror = () => {
+            es.close();
+            setTimeout(connectAccSse, 3000);
+          };
+        } catch {}
+      }
+      connectAccSse();
     })();
   </script>
 </body>
@@ -2336,6 +2544,172 @@ export const MAINTENANCE_HTML = `<!DOCTYPE html>
       } catch {
         document.getElementById('acc-sessions-list').innerHTML = '<div class="py-6 text-center text-rose-400">Error al conectar con la API de ACC.</div>';
       }
+
+      // Conectar al stream SSE de Broadcast en vivo con interpolación a 60 FPS
+      const livePanel = document.getElementById('acc-live-panel');
+      const liveBadge = document.getElementById('acc-live-badge');
+      const liveFlag = document.getElementById('acc-live-flag');
+      const canvas = document.getElementById('acc-live-canvas');
+      const ctx = canvas ? canvas.getContext('2d') : null;
+
+      let latestLiveState = null;
+      let lastTickTime = performance.now();
+      let interpDuration = 500;
+      const carAnim = new Map();
+
+      function renderAccLive(state) {
+        if (!state || !state.liveConnected) {
+          latestLiveState = null;
+          livePanel.classList.add('hidden');
+          liveBadge.textContent = '● Broadcast Offline';
+          liveBadge.className = 'px-3 py-1.5 rounded text-xs font-mono border border-lsa-wire bg-lsa-deck2 text-lsa-mute';
+          return;
+        }
+
+        const nowPerf = performance.now();
+        if (latestLiveState && nowPerf - lastTickTime > 80) {
+          interpDuration = Math.min(1200, Math.max(200, nowPerf - lastTickTime));
+        }
+        lastTickTime = nowPerf;
+        latestLiveState = state;
+
+        const drivers = state.drivers || [];
+        drivers.forEach((d) => {
+          const prev = carAnim.get(d.carId);
+          if (!prev) {
+            carAnim.set(d.carId, {
+              fromX: d.mapPercentX, fromY: d.mapPercentY,
+              toX: d.mapPercentX, toY: d.mapPercentY,
+              curX: d.mapPercentX, curY: d.mapPercentY,
+              headingDeg: d.headingDeg || 0,
+              color: d.color, raceNumber: d.raceNumber, isInPits: d.isInPits,
+            });
+          } else {
+            prev.fromX = prev.curX;
+            prev.fromY = prev.curY;
+            prev.toX = d.mapPercentX;
+            prev.toY = d.mapPercentY;
+            prev.headingDeg = d.headingDeg || 0;
+            prev.color = d.color;
+            prev.raceNumber = d.raceNumber;
+            prev.isInPits = d.isInPits;
+          }
+        });
+
+        livePanel.classList.remove('hidden');
+        liveBadge.textContent = '● EN VIVO (' + drivers.length + ')';
+        liveBadge.className = 'px-3 py-1.5 rounded text-xs font-mono border border-emerald-500/40 bg-emerald-500/15 text-emerald-300 font-bold';
+
+        const ySecs = state.yellowSectors || [];
+        if (ySecs.length > 0) {
+          liveFlag.textContent = 'BANDERA AMARILLA — SECTOR ' + ySecs.join(', ');
+          liveFlag.className = 'text-[10px] font-bold px-2 py-0.5 rounded border uppercase bg-amber-500/20 text-amber-300 border-amber-500/50 animate-pulse';
+        } else {
+          liveFlag.textContent = 'BANDERA VERDE';
+          liveFlag.className = 'text-[10px] font-bold px-2 py-0.5 rounded border uppercase bg-emerald-500/15 text-emerald-300 border-emerald-500/40';
+        }
+
+        document.getElementById('acc-live-track').textContent = (state.trackName || 'ACC').toUpperCase() + ' — ' + (state.sessionType || '');
+        document.getElementById('acc-live-meta').textContent =
+          'Restante: ' + (state.timeLeftFormatted || '--:--') +
+          ' • Aire: ' + state.ambientTemp + '°C • Pista: ' + state.trackTemp + '°C' +
+          (state.rainLevel > 0 ? ' • Lluvia: ' + state.rainLevel + '%' : '');
+        document.getElementById('acc-live-best').textContent = state.bestSessionLapFormatted || '—';
+
+        const bestSplits = state.bestSessionSplitsMs || [0, 0, 0];
+        const tbody = document.getElementById('acc-live-tbody');
+        tbody.innerHTML = drivers.map((d) => {
+          const spHtml = (d.splitsFormatted || ['—', '—', '—']).map((txt, i) => {
+            const ms = (d.splitsMs && d.splitsMs[i]) || 0;
+            const isBest = ms > 0 && bestSplits[i] > 0 && ms <= bestSplits[i];
+            return \`<span class="\${isBest ? 'text-purple-400 font-bold' : ''}">\${escapeHtml(txt)}</span>\`;
+          }).join(' / ');
+          return \`
+            <tr class="hover:bg-white/[0.03]">
+              <td class="py-2 pr-2 font-bold \${d.position === 1 ? 'text-lsa-gold' : 'text-white'}">\${d.position}</td>
+              <td class="py-2 pr-3 font-sans">
+                <div class="flex items-center gap-2">
+                  <span class="inline-block w-2.5 h-2.5 rounded-full" style="background:\${d.color}"></span>
+                  <span class="font-semibold text-white">\${escapeHtml(d.driverName)}</span>
+                  <span class="text-[10px] px-1 rounded bg-white/10 text-lsa-mute">#\${d.raceNumber}</span>
+                  \${d.isInPits ? '<span class="text-[10px] px-1 rounded bg-amber-500/20 text-amber-300">PIT</span>' : ''}
+                </div>
+                <div class="text-[11px] text-lsa-mute pl-4">\${escapeHtml(d.carModel)}</div>
+              </td>
+              <td class="py-2 pr-3 text-right text-lsa-ink">\${d.kmh} km/h</td>
+              <td class="py-2 pr-3 text-right text-white">\${d.laps}</td>
+              <td class="py-2 pr-3 text-right font-bold text-lsa-cyan">\${escapeHtml(d.bestLapFormatted)}</td>
+              <td class="py-2 pr-3 text-right text-lsa-mute hidden md:table-cell">\${spHtml}</td>
+              <td class="py-2 pr-3 text-right text-lsa-mute">\${escapeHtml(d.lastLapFormatted)}</td>
+              <td class="py-2 text-right text-lsa-mute">\${escapeHtml(d.gapFormatted || '—')}</td>
+            </tr>
+          \`;
+        }).join('');
+      }
+
+      function drawCanvasLoop(nowPerf) {
+        if (ctx && canvas && latestLiveState && latestLiveState.liveConnected) {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          const pathPts = latestLiveState.trackPath || [];
+          if (pathPts.length > 2) {
+            ctx.strokeStyle = '#1D2940';
+            ctx.lineWidth = 6;
+            ctx.lineJoin = 'round';
+            ctx.beginPath();
+            pathPts.forEach((pt, i) => {
+              const x = (pt[0] / 100) * canvas.width;
+              const y = (pt[1] / 100) * canvas.height;
+              if (i === 0) ctx.moveTo(x, y);
+              else ctx.lineTo(x, y);
+            });
+            ctx.stroke();
+          }
+
+          const t = Math.min(1, Math.max(0, (nowPerf - lastTickTime) / interpDuration));
+          const activeIds = new Set((latestLiveState.drivers || []).map((d) => d.carId));
+          carAnim.forEach((c, carId) => {
+            if (!activeIds.has(carId)) return;
+            c.curX = c.fromX + (c.toX - c.fromX) * t;
+            c.curY = c.fromY + (c.toY - c.fromY) * t;
+            const x = (c.curX / 100) * canvas.width;
+            const y = (c.curY / 100) * canvas.height;
+
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate((c.headingDeg * Math.PI) / 180);
+            ctx.fillStyle = c.color || '#23B6E0';
+            ctx.beginPath();
+            const r = c.isInPits ? 4 : 6;
+            ctx.moveTo(r + 3, 0);
+            ctx.lineTo(-r, -r + 1);
+            ctx.lineTo(-r + 2, 0);
+            ctx.lineTo(-r, r - 1);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+
+            ctx.font = 'bold 11px monospace';
+            ctx.fillStyle = '#E8EEF7';
+            ctx.fillText('#' + c.raceNumber, x + 9, y + 4);
+          });
+        }
+        requestAnimationFrame(drawCanvasLoop);
+      }
+      requestAnimationFrame(drawCanvasLoop);
+
+      function connectAccSse() {
+        try {
+          const es = new EventSource('/api/acc/live/stream');
+          es.onmessage = (ev) => {
+            try { renderAccLive(JSON.parse(ev.data)); } catch {}
+          };
+          es.onerror = () => {
+            es.close();
+            setTimeout(connectAccSse, 3000);
+          };
+        } catch {}
+      }
+      connectAccSse();
     })();
   </script>
 </body>

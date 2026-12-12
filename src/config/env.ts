@@ -21,6 +21,7 @@ const envSchema = z.object({
     .optional()
     .default('https://br.assettohosting.com:10780'),
   ACC_RESULTS_API_KEY: z.string().optional().default(''),
+  ACC_BROADCAST_SECRET: z.string().optional().default('LaTaM2026'),
   LIVE_TIMING_WEB_URL: z
     .string()
     .url()
