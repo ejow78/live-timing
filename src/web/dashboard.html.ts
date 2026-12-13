@@ -2151,12 +2151,28 @@ export const ACC_COMING_SOON_HTML = `<!DOCTYPE html>
             ctx.strokeStyle = '#334155';
             ctx.lineWidth = 8;
             ctx.beginPath();
-            pathPts.forEach((pt, i) => {
+            for (let i = 0; i < pathPts.length; i++) {
+              const pt = pathPts[i];
               const x = (pt[0] / 100) * canvas.width;
               const y = (pt[1] / 100) * canvas.height;
-              if (i === 0) ctx.moveTo(x, y);
-              else ctx.lineTo(x, y);
-            });
+              const prev = i > 0 ? pathPts[i - 1] : null;
+              const bCur = typeof pt[2] === 'number' ? pt[2] : i;
+              const bPrev = prev ? (typeof prev[2] === 'number' ? prev[2] : i - 1) : bCur;
+              const isLoopClose = i === pathPts.length - 1 && bCur <= 4 && bPrev >= 195;
+              if (i === 0 || (!isLoopClose && bCur - bPrev > 4)) {
+                ctx.moveTo(x, y);
+              } else {
+                const next = i + 1 < pathPts.length ? pathPts[i + 1] : null;
+                const bNext = next ? (typeof next[2] === 'number' ? next[2] : i + 1) : bCur;
+                if (next && bNext - bCur <= 4) {
+                  const nx = (next[0] / 100) * canvas.width;
+                  const ny = (next[1] / 100) * canvas.height;
+                  ctx.quadraticCurveTo(x, y, (x + nx) / 2, (y + ny) / 2);
+                } else {
+                  ctx.lineTo(x, y);
+                }
+              }
+            }
             ctx.stroke();
 
             // Línea de meta en el primer punto del spline
@@ -2686,12 +2702,28 @@ export const MAINTENANCE_HTML = `<!DOCTYPE html>
             ctx.strokeStyle = '#334155';
             ctx.lineWidth = 8;
             ctx.beginPath();
-            pathPts.forEach((pt, i) => {
+            for (let i = 0; i < pathPts.length; i++) {
+              const pt = pathPts[i];
               const x = (pt[0] / 100) * canvas.width;
               const y = (pt[1] / 100) * canvas.height;
-              if (i === 0) ctx.moveTo(x, y);
-              else ctx.lineTo(x, y);
-            });
+              const prev = i > 0 ? pathPts[i - 1] : null;
+              const bCur = typeof pt[2] === 'number' ? pt[2] : i;
+              const bPrev = prev ? (typeof prev[2] === 'number' ? prev[2] : i - 1) : bCur;
+              const isLoopClose = i === pathPts.length - 1 && bCur <= 4 && bPrev >= 195;
+              if (i === 0 || (!isLoopClose && bCur - bPrev > 4)) {
+                ctx.moveTo(x, y);
+              } else {
+                const next = i + 1 < pathPts.length ? pathPts[i + 1] : null;
+                const bNext = next ? (typeof next[2] === 'number' ? next[2] : i + 1) : bCur;
+                if (next && bNext - bCur <= 4) {
+                  const nx = (next[0] / 100) * canvas.width;
+                  const ny = (next[1] / 100) * canvas.height;
+                  ctx.quadraticCurveTo(x, y, (x + nx) / 2, (y + ny) / 2);
+                } else {
+                  ctx.lineTo(x, y);
+                }
+              }
+            }
             ctx.stroke();
 
             // Línea de meta en el primer punto del spline

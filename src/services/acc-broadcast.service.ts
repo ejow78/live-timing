@@ -78,7 +78,7 @@ export interface AccLiveState {
   bestSessionLapFormatted: string;
   bestSessionSplitsMs: [number, number, number];
   yellowSectors: number[];
-  trackPath: Array<[number, number]>;
+  trackPath: Array<[number, number, number]>;
   drivers: AccLiveDriver[];
 }
 
@@ -396,11 +396,18 @@ class AccBroadcastService {
 
     this.persistTrackIfComplete(trackKey);
 
-    const sortedBuckets = Array.from(buckets.entries())
+    const sortedBuckets: Array<[number, number, number]> = Array.from(buckets.entries())
       .sort((a, b) => a[0] - b[0])
-      .map(([, pt]) => toPercent(pt[0], pt[1]));
+      .map(([bucket, pt]) => {
+        const [px, py] = toPercent(pt[0], pt[1]);
+        return [px, py, bucket];
+      });
     const trackPath =
-      sortedBuckets.length >= 160 ? [...sortedBuckets, sortedBuckets[0]!] : sortedBuckets;
+      sortedBuckets.length >= 160 &&
+      sortedBuckets[0]![2] <= 4 &&
+      sortedBuckets[sortedBuckets.length - 1]![2] >= 195
+        ? [...sortedBuckets, sortedBuckets[0]!]
+        : sortedBuckets;
 
     this.currentState = {
       liveConnected: true,
