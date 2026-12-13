@@ -137,6 +137,7 @@ class AccBroadcastService {
   private tracksDir = path.resolve(process.cwd(), 'data', 'acc-tracks');
   private carMovingOnTrack = new Map<number, boolean>();
   private yellowSectorUntil = new Map<number, number>();
+  private colorByCarId = new Map<number, string>();
 
   constructor() {
     try {
@@ -277,9 +278,32 @@ class AccBroadcastService {
       return [Math.round(px * 100) / 100, Math.round(py * 100) / 100];
     };
 
-    const sorted = [...cars].sort((a, b) => (a.position || 999) - (b.position || 999));
+    const isRace = (payload.sessionType || '').toLowerCase().includes('race');
+    const isCarInPits = (c: AccBroadcastCarPayload): boolean =>
+      c.carLocation !== 1 || c.kmh <= 2;
+
+    const sorted = [...cars].sort((a, b) => {
+      if (isRace) {
+        const pa = a.position > 0 ? a.position : 999;
+        const pb = b.position > 0 ? b.position : 999;
+        if (pa !== pb) return pa - pb;
+        if ((b.laps || 0) !== (a.laps || 0)) return (b.laps || 0) - (a.laps || 0);
+        return (b.splinePosition || 0) - (a.splinePosition || 0);
+      }
+      const ba = a.bestLapMs > 0 && a.bestLapMs < 2_000_000_000 ? a.bestLapMs : 0;
+      const bb = b.bestLapMs > 0 && b.bestLapMs < 2_000_000_000 ? b.bestLapMs : 0;
+      if (ba > 0 && bb > 0 && ba !== bb) return ba - bb;
+      if (ba > 0 && bb === 0) return -1;
+      if (bb > 0 && ba === 0) return 1;
+      const aPits = isCarInPits(a) ? 1 : 0;
+      const bPits = isCarInPits(b) ? 1 : 0;
+      if (aPits !== bPits) return aPits - bPits;
+      if ((b.laps || 0) !== (a.laps || 0)) return (b.laps || 0) - (a.laps || 0);
+      return (a.raceNumber || a.carId) - (b.raceNumber || b.carId);
+    });
+
     const leaderBest = sorted.reduce(
-      (min, c) => (c.bestLapMs > 0 && (min === 0 || c.bestLapMs < min) ? c.bestLapMs : min),
+      (min, c) => (c.bestLapMs > 0 && c.bestLapMs < 2_000_000_000 && (min === 0 || c.bestLapMs < min) ? c.bestLapMs : min),
       0,
     );
 
@@ -330,12 +354,12 @@ class AccBroadcastService {
       const deltaFormatted =
         c.deltaMs === 0 ? '0.000' : `${deltaSec > 0 ? '+' : ''}${deltaSec.toFixed(3)}`;
       const headingDeg = Math.round(((c.yaw || 0) * 180) / Math.PI);
-      const isInPits =
-        c.carLocation === 0 ||
-        c.carLocation === 2 ||
-        c.carLocation === 3 ||
-        c.carLocation === 4 ||
-        (c.kmh <= 2 && c.laps === 0 && (c.currentLapMs || 0) === 0);
+      const isInPits = isCarInPits(c);
+      let carColor = this.colorByCarId.get(c.carId);
+      if (!carColor) {
+        carColor = CAR_COLORS[this.colorByCarId.size % CAR_COLORS.length]!;
+        this.colorByCarId.set(c.carId, carColor);
+      }
 
       return {
         carId: c.carId,
@@ -343,7 +367,7 @@ class AccBroadcastService {
         driverName: c.driverName || `Auto #${c.raceNumber || c.carId}`,
         teamName: c.teamName || '',
         carModel: c.carModel || 'GT3',
-        position: c.position || idx + 1,
+        position: idx + 1,
         kmh: Math.round(c.kmh || 0),
         gearDisplay: fmtGear(c.gear),
         isInPits,
@@ -362,7 +386,7 @@ class AccBroadcastService {
         splitsMs: [Number(splits[0] ?? 0), Number(splits[1] ?? 0), Number(splits[2] ?? 0)],
         mapPercentX,
         mapPercentY,
-        color: CAR_COLORS[idx % CAR_COLORS.length]!,
+        color: carColor,
       };
     });
 

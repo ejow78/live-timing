@@ -1794,7 +1794,7 @@ export const ACC_COMING_SOON_HTML = `<!DOCTYPE html>
       </div>
 
       <!-- LIVE TIMING + MINIMAPA EN VIVO (solo visible cuando hay señal Broadcast) -->
-      <section id="acc-live-panel" class="hidden rounded-xl overflow-hidden border border-lsa-cyan/40 bg-[#0B1220] shadow-[0_0_40px_rgba(35,182,224,0.12)]">
+      <section id="acc-live-panel" class="hidden rounded-xl overflow-hidden border border-lsa-wire bg-[#0B1220]">
         <div class="tri"><i></i><i></i><i></i></div>
         <div class="p-4 sm:p-6 space-y-5">
           <div class="flex flex-wrap items-center justify-between gap-4 border-b border-lsa-wire/80 pb-4">
@@ -1816,11 +1816,7 @@ export const ACC_COMING_SOON_HTML = `<!DOCTYPE html>
           </div>
 
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            <div class="lg:col-span-5 bg-[#060A13] border border-lsa-wire rounded-xl p-3.5 relative overflow-hidden">
-              <div class="flex items-center justify-between text-[10px] font-display uppercase tracking-widest text-lsa-mute mb-2">
-                <span>Mapa en Vivo (X/Y)</span>
-                <span class="text-lsa-cyan/80">60 FPS</span>
-              </div>
+            <div class="lg:col-span-5 bg-[#060A13] border border-lsa-wire rounded-xl p-3 relative overflow-hidden">
               <canvas id="acc-live-canvas" width="520" height="420" class="w-full h-auto block"></canvas>
             </div>
             <div class="lg:col-span-7 bg-[#060A13]/60 border border-lsa-wire rounded-xl p-3 sm:p-4 overflow-x-auto">
@@ -2181,27 +2177,34 @@ export const ACC_COMING_SOON_HTML = `<!DOCTYPE html>
 
           const t = Math.min(1, Math.max(0, (nowPerf - lastTickTime) / interpDuration));
           const activeIds = new Set((latestLiveState.drivers || []).map((d) => d.carId));
+          const drawCars = [];
           carAnim.forEach((c, carId) => {
             if (!activeIds.has(carId)) return;
             c.curX = c.fromX + (c.toX - c.fromX) * t;
             c.curY = c.fromY + (c.toY - c.fromY) * t;
+            drawCars.push(c);
+          });
+          // Dibujar primero autos en PIT (atenuados y sin textos encimados) y luego autos en pista encima
+          drawCars.sort((a, b) => (a.isInPits ? 0 : 1) - (b.isInPits ? 0 : 1));
+          drawCars.forEach((c) => {
             const x = (c.curX / 100) * canvas.width;
             const y = (c.curY / 100) * canvas.height;
-
-            const r = c.isInPits ? 5 : 7;
+            const r = c.isInPits ? 4.5 : 7;
             ctx.save();
-            ctx.globalAlpha = c.isInPits ? 0.55 : 1;
+            ctx.globalAlpha = c.isInPits ? 0.45 : 1;
             ctx.fillStyle = c.color || '#23B6E0';
             ctx.beginPath();
             ctx.arc(x, y, r, 0, Math.PI * 2);
             ctx.fill();
-            ctx.lineWidth = 1.8;
+            ctx.lineWidth = c.isInPits ? 1.2 : 2;
             ctx.strokeStyle = '#FFFFFF';
             ctx.stroke();
 
-            ctx.font = 'bold 11px monospace';
-            ctx.fillStyle = '#E8EEF7';
-            ctx.fillText('#' + c.raceNumber, x + 10, y + 4);
+            if (!c.isInPits) {
+              ctx.font = 'bold 11px monospace';
+              ctx.fillStyle = '#E8EEF7';
+              ctx.fillText('#' + c.raceNumber, x + 10, y + 4);
+            }
             ctx.restore();
           });
         }
@@ -2728,27 +2731,34 @@ export const MAINTENANCE_HTML = `<!DOCTYPE html>
 
           const t = Math.min(1, Math.max(0, (nowPerf - lastTickTime) / interpDuration));
           const activeIds = new Set((latestLiveState.drivers || []).map((d) => d.carId));
+          const drawCars = [];
           carAnim.forEach((c, carId) => {
             if (!activeIds.has(carId)) return;
             c.curX = c.fromX + (c.toX - c.fromX) * t;
             c.curY = c.fromY + (c.toY - c.fromY) * t;
+            drawCars.push(c);
+          });
+          // Dibujar primero autos en PIT (atenuados y sin textos encimados) y luego autos en pista encima
+          drawCars.sort((a, b) => (a.isInPits ? 0 : 1) - (b.isInPits ? 0 : 1));
+          drawCars.forEach((c) => {
             const x = (c.curX / 100) * canvas.width;
             const y = (c.curY / 100) * canvas.height;
-
-            const r = c.isInPits ? 5 : 7;
+            const r = c.isInPits ? 4.5 : 7;
             ctx.save();
-            ctx.globalAlpha = c.isInPits ? 0.55 : 1;
+            ctx.globalAlpha = c.isInPits ? 0.45 : 1;
             ctx.fillStyle = c.color || '#23B6E0';
             ctx.beginPath();
             ctx.arc(x, y, r, 0, Math.PI * 2);
             ctx.fill();
-            ctx.lineWidth = 1.8;
+            ctx.lineWidth = c.isInPits ? 1.2 : 2;
             ctx.strokeStyle = '#FFFFFF';
             ctx.stroke();
 
-            ctx.font = 'bold 11px monospace';
-            ctx.fillStyle = '#E8EEF7';
-            ctx.fillText('#' + c.raceNumber, x + 10, y + 4);
+            if (!c.isInPits) {
+              ctx.font = 'bold 11px monospace';
+              ctx.fillStyle = '#E8EEF7';
+              ctx.fillText('#' + c.raceNumber, x + 10, y + 4);
+            }
             ctx.restore();
           });
         }
