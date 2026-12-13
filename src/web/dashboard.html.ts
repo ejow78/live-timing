@@ -1815,11 +1815,11 @@ export const ACC_COMING_SOON_HTML = `<!DOCTYPE html>
             </div>
           </div>
 
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            <div class="lg:col-span-5 bg-[#060A13] border border-lsa-wire rounded-xl p-3 relative overflow-hidden">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+            <div class="lg:col-span-5 bg-[#060A13] border border-lsa-wire rounded-xl p-3 flex items-center justify-center min-h-[440px]">
               <canvas id="acc-live-canvas" width="520" height="420" class="w-full h-auto block"></canvas>
             </div>
-            <div class="lg:col-span-7 bg-[#060A13]/60 border border-lsa-wire rounded-xl p-3 sm:p-4 overflow-x-auto">
+            <div class="lg:col-span-7 bg-[#060A13]/60 border border-lsa-wire rounded-xl p-3 sm:p-4 overflow-x-auto overflow-y-auto max-h-[460px] h-full">
               <table class="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr class="border-b border-lsa-wire text-lsa-mute font-display uppercase text-[11px] tracking-wider">

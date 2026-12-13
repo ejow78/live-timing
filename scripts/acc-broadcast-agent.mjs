@@ -81,6 +81,7 @@ const socket = dgram.createSocket('udp4');
 let connectionId = -1;
 const entries = new Map();
 const carStates = new Map();
+const carLastSeen = new Map();
 let sessionState = {
   trackName: '',
   trackMeters: 0,
@@ -221,6 +222,7 @@ socket.on('message', (msg) => {
         bestSplitsMs: bestLap.splits,
         lastSplitsMs: lastLap.splits,
       });
+      carLastSeen.set(carIndex, Date.now());
 
       if (!entry) requestEntryList();
     } else if (msgType === 5) {
@@ -300,6 +302,13 @@ setInterval(async () => {
   if (connectionId < 0) {
     sendRegister();
     return;
+  }
+  const nowMs = Date.now();
+  for (const [cid, ts] of carLastSeen.entries()) {
+    if (nowMs - ts > 4000) {
+      carLastSeen.delete(cid);
+      carStates.delete(cid);
+    }
   }
   const cars = Array.from(carStates.values());
   if (cars.length === 0) return;

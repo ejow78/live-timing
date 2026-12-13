@@ -158,6 +158,7 @@ namespace LsaAccBroadcast
             int connectionId = -1;
             var entries = new Dictionary<int, EntryInfo>();
             var carStates = new Dictionary<int, Dictionary<string, object>>();
+            var carLastSeenMs = new Dictionary<int, long>();
             var lockObj = new object();
 
             string trackName = "";
@@ -291,6 +292,7 @@ namespace LsaAccBroadcast
                                         { "bestSplitsMs", bestSp },
                                         { "lastSplitsMs", lastSp }
                                     };
+                                    carLastSeenMs[carIndex] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
                                     if (entry == null) SendSimple(udp, ep, 10, connectionId);
                                 }
                             }
@@ -349,6 +351,18 @@ namespace LsaAccBroadcast
                 int carCount = 0;
                 lock (lockObj)
                 {
+                    long nowUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                    var staleIds = new List<int>();
+                    foreach (var kv in carLastSeenMs)
+                    {
+                        if (nowUtc - kv.Value > 4000) staleIds.Add(kv.Key);
+                    }
+                    foreach (int sid in staleIds)
+                    {
+                        carLastSeenMs.Remove(sid);
+                        carStates.Remove(sid);
+                    }
+
                     if (carStates.Count == 0) continue;
                     carCount = carStates.Count;
                     var carsList = new List<Dictionary<string, object>>(carStates.Values);
