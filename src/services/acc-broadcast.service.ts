@@ -138,6 +138,7 @@ class AccBroadcastService {
   private carMovingOnTrack = new Map<number, boolean>();
   private yellowSectorUntil = new Map<number, number>();
   private colorByCarId = new Map<number, string>();
+  private carSignature = new Map<number, { sig: string; changedAt: number }>();
 
   constructor() {
     try {
@@ -278,11 +279,24 @@ class AccBroadcastService {
       return [Math.round(px * 100) / 100, Math.round(py * 100) / 100];
     };
 
+    const nowMs = Date.now();
+    // Filtrar autos congelados (ej. desconectados si el agente aún no los expiró):
+    // si ninguno de sus valores (pos, vel, vueltas, currentLapMs) cambia en > 15s, se consideran desconectados
+    const liveCars = cars.filter((c) => {
+      const sig = `${c.worldPosX.toFixed(2)}_${c.worldPosY.toFixed(2)}_${c.kmh}_${c.laps}_${c.currentLapMs}_${c.carLocation}`;
+      const prev = this.carSignature.get(c.carId);
+      if (!prev || prev.sig !== sig) {
+        this.carSignature.set(c.carId, { sig, changedAt: nowMs });
+        return true;
+      }
+      return nowMs - prev.changedAt <= 15_000;
+    });
+
     const isRace = (payload.sessionType || '').toLowerCase().includes('race');
     const isCarInPits = (c: AccBroadcastCarPayload): boolean =>
       c.carLocation !== 1 || c.kmh <= 2;
 
-    const sorted = [...cars].sort((a, b) => {
+    const sorted = [...liveCars].sort((a, b) => {
       if (isRace) {
         const pa = a.position > 0 ? a.position : 999;
         const pb = b.position > 0 ? b.position : 999;
@@ -307,7 +321,6 @@ class AccBroadcastService {
       0,
     );
 
-    const nowMs = Date.now();
     const bestSessionSplitsMs: [number, number, number] = [0, 0, 0];
     const activeCarIds = new Set<number>();
 
