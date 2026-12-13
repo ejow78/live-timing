@@ -379,7 +379,11 @@ class AccBroadcastService {
         currentLapFormatted: fmtLap(c.currentLapMs),
         deltaFormatted,
         gapFormatted:
-          idx === 0 || leaderBest <= 0 || !c.bestLapMs || c.bestLapMs <= leaderBest
+          idx === 0 ||
+          leaderBest <= 0 ||
+          !c.bestLapMs ||
+          c.bestLapMs >= 2_000_000_000 ||
+          c.bestLapMs <= leaderBest
             ? ''
             : `+${((c.bestLapMs - leaderBest) / 1000).toFixed(3)}`,
         splitsFormatted: [fmtSplit(splits[0]), fmtSplit(splits[1]), fmtSplit(splits[2])],

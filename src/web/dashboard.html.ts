@@ -2146,25 +2146,17 @@ export const ACC_COMING_SOON_HTML = `<!DOCTYPE html>
           ctx.clearRect(0, 0, canvas.width, canvas.height);
           const pathPts = latestLiveState.trackPath || [];
           if (pathPts.length > 2) {
-            const drawPath = () => {
-              ctx.beginPath();
-              pathPts.forEach((pt, i) => {
-                const x = (pt[0] / 100) * canvas.width;
-                const y = (pt[1] / 100) * canvas.height;
-                if (i === 0) ctx.moveTo(x, y);
-                else ctx.lineTo(x, y);
-              });
-            };
             ctx.lineJoin = 'round';
             ctx.lineCap = 'round';
-            ctx.strokeStyle = '#1E2B44';
-            ctx.lineWidth = 10;
-            drawPath();
-            ctx.stroke();
-
-            ctx.strokeStyle = '#6B7E9E';
-            ctx.lineWidth = 2.5;
-            drawPath();
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 8;
+            ctx.beginPath();
+            pathPts.forEach((pt, i) => {
+              const x = (pt[0] / 100) * canvas.width;
+              const y = (pt[1] / 100) * canvas.height;
+              if (i === 0) ctx.moveTo(x, y);
+              else ctx.lineTo(x, y);
+            });
             ctx.stroke();
 
             // Línea de meta en el primer punto del spline
@@ -2177,35 +2169,24 @@ export const ACC_COMING_SOON_HTML = `<!DOCTYPE html>
 
           const t = Math.min(1, Math.max(0, (nowPerf - lastTickTime) / interpDuration));
           const activeIds = new Set((latestLiveState.drivers || []).map((d) => d.carId));
-          const drawCars = [];
           carAnim.forEach((c, carId) => {
-            if (!activeIds.has(carId)) return;
+            if (!activeIds.has(carId) || c.isInPits) return;
             c.curX = c.fromX + (c.toX - c.fromX) * t;
             c.curY = c.fromY + (c.toY - c.fromY) * t;
-            drawCars.push(c);
-          });
-          // Dibujar primero autos en PIT (atenuados y sin textos encimados) y luego autos en pista encima
-          drawCars.sort((a, b) => (a.isInPits ? 0 : 1) - (b.isInPits ? 0 : 1));
-          drawCars.forEach((c) => {
             const x = (c.curX / 100) * canvas.width;
             const y = (c.curY / 100) * canvas.height;
-            const r = c.isInPits ? 4.5 : 7;
-            ctx.save();
-            ctx.globalAlpha = c.isInPits ? 0.45 : 1;
+
             ctx.fillStyle = c.color || '#23B6E0';
             ctx.beginPath();
-            ctx.arc(x, y, r, 0, Math.PI * 2);
+            ctx.arc(x, y, 6, 0, Math.PI * 2);
             ctx.fill();
-            ctx.lineWidth = c.isInPits ? 1.2 : 2;
+            ctx.lineWidth = 1.8;
             ctx.strokeStyle = '#FFFFFF';
             ctx.stroke();
 
-            if (!c.isInPits) {
-              ctx.font = 'bold 11px monospace';
-              ctx.fillStyle = '#E8EEF7';
-              ctx.fillText('#' + c.raceNumber, x + 10, y + 4);
-            }
-            ctx.restore();
+            ctx.font = 'bold 11px monospace';
+            ctx.fillStyle = '#E8EEF7';
+            ctx.fillText('#' + c.raceNumber, x + 9, y + 4);
           });
         }
         requestAnimationFrame(drawCanvasLoop);
@@ -2700,25 +2681,17 @@ export const MAINTENANCE_HTML = `<!DOCTYPE html>
           ctx.clearRect(0, 0, canvas.width, canvas.height);
           const pathPts = latestLiveState.trackPath || [];
           if (pathPts.length > 2) {
-            const drawPath = () => {
-              ctx.beginPath();
-              pathPts.forEach((pt, i) => {
-                const x = (pt[0] / 100) * canvas.width;
-                const y = (pt[1] / 100) * canvas.height;
-                if (i === 0) ctx.moveTo(x, y);
-                else ctx.lineTo(x, y);
-              });
-            };
             ctx.lineJoin = 'round';
             ctx.lineCap = 'round';
-            ctx.strokeStyle = '#1E2B44';
-            ctx.lineWidth = 10;
-            drawPath();
-            ctx.stroke();
-
-            ctx.strokeStyle = '#6B7E9E';
-            ctx.lineWidth = 2.5;
-            drawPath();
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 8;
+            ctx.beginPath();
+            pathPts.forEach((pt, i) => {
+              const x = (pt[0] / 100) * canvas.width;
+              const y = (pt[1] / 100) * canvas.height;
+              if (i === 0) ctx.moveTo(x, y);
+              else ctx.lineTo(x, y);
+            });
             ctx.stroke();
 
             // Línea de meta en el primer punto del spline
@@ -2731,35 +2704,24 @@ export const MAINTENANCE_HTML = `<!DOCTYPE html>
 
           const t = Math.min(1, Math.max(0, (nowPerf - lastTickTime) / interpDuration));
           const activeIds = new Set((latestLiveState.drivers || []).map((d) => d.carId));
-          const drawCars = [];
           carAnim.forEach((c, carId) => {
-            if (!activeIds.has(carId)) return;
+            if (!activeIds.has(carId) || c.isInPits) return;
             c.curX = c.fromX + (c.toX - c.fromX) * t;
             c.curY = c.fromY + (c.toY - c.fromY) * t;
-            drawCars.push(c);
-          });
-          // Dibujar primero autos en PIT (atenuados y sin textos encimados) y luego autos en pista encima
-          drawCars.sort((a, b) => (a.isInPits ? 0 : 1) - (b.isInPits ? 0 : 1));
-          drawCars.forEach((c) => {
             const x = (c.curX / 100) * canvas.width;
             const y = (c.curY / 100) * canvas.height;
-            const r = c.isInPits ? 4.5 : 7;
-            ctx.save();
-            ctx.globalAlpha = c.isInPits ? 0.45 : 1;
+
             ctx.fillStyle = c.color || '#23B6E0';
             ctx.beginPath();
-            ctx.arc(x, y, r, 0, Math.PI * 2);
+            ctx.arc(x, y, 6, 0, Math.PI * 2);
             ctx.fill();
-            ctx.lineWidth = c.isInPits ? 1.2 : 2;
+            ctx.lineWidth = 1.8;
             ctx.strokeStyle = '#FFFFFF';
             ctx.stroke();
 
-            if (!c.isInPits) {
-              ctx.font = 'bold 11px monospace';
-              ctx.fillStyle = '#E8EEF7';
-              ctx.fillText('#' + c.raceNumber, x + 10, y + 4);
-            }
-            ctx.restore();
+            ctx.font = 'bold 11px monospace';
+            ctx.fillStyle = '#E8EEF7';
+            ctx.fillText('#' + c.raceNumber, x + 9, y + 4);
           });
         }
         requestAnimationFrame(drawCanvasLoop);
