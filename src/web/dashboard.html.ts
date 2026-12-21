@@ -477,7 +477,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
 
   <!-- CABECERA PRINCIPAL (Navbar vidrio sticky LSA 2026) -->
   <header class="site">
-    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 h-[88px] flex items-center justify-between gap-4">
+    <div class="max-w-[1620px] mx-auto px-4 sm:px-6 h-[88px] flex items-center justify-between gap-4">
 
       <!-- LOGO LSA HORIZONTAL TINTA BLANCA TRANSPARENTE -->
       <div class="flex items-center gap-4">
@@ -538,7 +538,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
   </header>
 
   <!-- CONTENIDO PRINCIPAL (Bento 12-col) -->
-  <main class="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-5 space-y-4">
+  <main class="flex-1 max-w-[1620px] w-full mx-auto px-4 sm:px-6 py-5 space-y-4">
 
     <!-- HERO CIRCUIT & SESSION CARD (.card.hot) -->
     <section class="relative card hot overflow-hidden">
@@ -773,7 +773,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
 
   <!-- PIE DE PÁGINA OFICIAL -->
   <footer class="bg-[#0B0B0C] border-t border-lsa-wire py-6 text-lsa-mute text-xs mt-8">
-    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 grid grid-cols-1 md:grid-cols-3 items-center gap-4">
+    <div class="max-w-[1620px] mx-auto px-4 sm:px-6 grid grid-cols-1 md:grid-cols-3 items-center gap-4">
       <div class="justify-self-center md:justify-self-start">
         <img
           src="/logo-horizontal.svg"
@@ -1970,7 +1970,7 @@ export const ACC_COMING_SOON_HTML = `<!DOCTYPE html>
   <div>
     <!-- CABECERA PRINCIPAL (Navbar vidrio sticky LSA 2026) -->
     <header class="site">
-      <div class="max-w-[1440px] mx-auto px-4 sm:px-6 h-[88px] flex items-center justify-between gap-4">
+      <div class="max-w-[1620px] mx-auto px-4 sm:px-6 h-[88px] flex items-center justify-between gap-4">
 
         <!-- LOGO LSA HORIZONTAL -->
         <div class="flex items-center gap-4">
@@ -2022,7 +2022,7 @@ export const ACC_COMING_SOON_HTML = `<!DOCTYPE html>
     </header>
 
     <!-- RESULTADOS ACC -->
-    <main class="max-w-[1440px] mx-auto px-4 sm:px-6 py-6 space-y-5">
+    <main class="max-w-[1620px] mx-auto px-4 sm:px-6 py-6 space-y-5">
       <div class="card hot p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div class="space-y-1.5">
           <div class="flex flex-wrap items-center justify-between lg:justify-start gap-2.5">
@@ -2135,7 +2135,7 @@ export const ACC_COMING_SOON_HTML = `<!DOCTYPE html>
 
   <!-- PIE DE PÁGINA OFICIAL -->
   <footer class="bg-[#0B0B0C] border-t border-lsa-wire py-6 text-lsa-mute text-xs mt-8">
-    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 grid grid-cols-1 md:grid-cols-3 items-center gap-4">
+    <div class="max-w-[1620px] mx-auto px-4 sm:px-6 grid grid-cols-1 md:grid-cols-3 items-center gap-4">
       <div class="justify-self-center md:justify-self-start">
         <img
           src="/logo-horizontal.svg"
