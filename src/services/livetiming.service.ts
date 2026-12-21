@@ -154,6 +154,7 @@ export interface LiveTelemetryState {
   realtimePosIntervalMs: number;
   serverName: string;
   championshipName: string;
+  serverCars: Array<{ model: string; name: string }>;
   trackId: string;
   trackLayout: string;
   trackTitle: string;
@@ -481,6 +482,7 @@ export class LiveTimingService {
     realtimePosIntervalMs: 500,
     serverName: 'LATAM SimRacing Alliance',
     championshipName: '',
+    serverCars: [],
     trackId: '',
     trackLayout: '',
     trackTitle: 'Cargando circuito...',
@@ -546,6 +548,21 @@ export class LiveTimingService {
       clearInterval(this.pollTimer);
       this.pollTimer = null;
     }
+  }
+
+  private extractServerCars(drivers: Array<{ carName?: string; carModel?: string }>): Array<{ model: string; name: string }> {
+    const carsMap = new Map<string, { model: string; name: string }>();
+    for (const d of drivers) {
+      const model = (d.carModel || '').trim();
+      const name = (d.carName || this.cleanCarModel(model) || '').trim();
+      if (name && name.toLowerCase() !== 'auto') {
+        const key = (model || name).toLowerCase();
+        if (!carsMap.has(key)) {
+          carsMap.set(key, { model, name });
+        }
+      }
+    }
+    return Array.from(carsMap.values());
   }
 
   private cleanCarModel(carModel: string): string {
@@ -1069,6 +1086,7 @@ export class LiveTimingService {
       }
     });
 
+    this.state.serverCars = this.extractServerCars(visibleDrivers);
     this.storedTimesList = Array.from(storedMap.values()).sort((a, b) => {
       if (a.bestLapMs > 0 && b.bestLapMs > 0) return a.bestLapMs - b.bestLapMs;
       if (a.bestLapMs > 0) return -1;
@@ -1539,6 +1557,7 @@ export class LiveTimingService {
         });
       }
 
+      this.state.serverCars = this.extractServerCars(visibleDrivers);
       this.storedTimesList = Array.from(storedMap.values()).sort((a, b) => {
         if (a.bestLapMs > 0 && b.bestLapMs > 0) return a.bestLapMs - b.bestLapMs;
         if (a.bestLapMs > 0) return -1;
@@ -1563,13 +1582,20 @@ export class LiveTimingService {
           switch (ev.kind) {
             case 'personal':
               category = 'Mejora';
-              typeLabel = `mejora a ${lapTime}`;
+              typeLabel = lapTime ? `mejora a ${lapTime}` : 'mejora su tiempo';
               break;
-            case 'session':
+            case 'best':
             case 'fastest':
               category = 'Récord';
-              typeLabel = `récord de sesión en ${lapTime}`;
+              typeLabel = lapTime ? `récord de sesión en ${lapTime}` : 'récord de sesión';
               break;
+            case 'session': {
+              category = 'Sesión';
+              const sRaw = String(driver || '').toLowerCase();
+              const sEs = sRaw.includes('race') ? 'Carrera' : sRaw.includes('qual') ? 'Clasificación' : sRaw.includes('pract') ? 'Práctica' : driver;
+              typeLabel = `sesión de ${sEs} iniciada`;
+              break;
+            }
             case 'cut': {
               category = 'Corte';
               const cutsCount = Number(ev.cuts ?? 1);

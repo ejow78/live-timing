@@ -477,10 +477,10 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
 
   <!-- CABECERA PRINCIPAL (Navbar vidrio sticky LSA 2026) -->
   <header class="site">
-    <div class="max-w-[1620px] mx-auto px-4 sm:px-6 h-[88px] flex items-center justify-between gap-4">
+    <div class="max-w-[1620px] mx-auto px-4 sm:px-6 h-[88px] flex items-center justify-between md:grid md:grid-cols-[1fr_auto_1fr] gap-4">
 
       <!-- LOGO LSA HORIZONTAL TINTA BLANCA TRANSPARENTE -->
-      <div class="flex items-center gap-4">
+      <div class="flex items-center gap-4 md:justify-self-start">
         <a href="https://latamsimracing.com/" target="_blank" rel="noopener noreferrer" class="block shrink-0">
           <img
             src="/logo-horizontal.svg"
@@ -490,8 +490,8 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
         </a>
       </div>
 
-      <!-- NAVBAR -->
-      <nav class="hidden md:flex items-center gap-2 site-nav-menu">
+      <!-- NAVBAR (Siempre centrada y fija en escritorio) -->
+      <nav class="hidden md:flex items-center gap-2 site-nav-menu md:justify-self-center">
         <a href="/" class="cur-page flex items-center gap-2" aria-current="page">
           <span class="relative flex h-2 w-2 shrink-0 items-center justify-center">
             <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-lsa-red opacity-75"></span>
@@ -506,7 +506,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
       </nav>
 
       <!-- ACCIONES -->
-      <div class="flex items-center gap-3">
+      <div class="flex items-center gap-3 md:justify-self-end">
         <a id="btn-join-cm" href="https://acstuff.club/s/q:race/online/join?ip=24.152.39.252&httpPort=8520&password=flV6UHgAHgEP" target="_blank" rel="noopener noreferrer" class="hidden sm:inline-flex btn red" title="Entrar a Pista directamente con Content Manager">
           <i data-lucide="zap" class="w-4 h-4"></i>
           <span>Entrar a pista</span>
@@ -556,6 +556,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
             <span id="live-session-badge" class="tag live">Práctica</span>
             <span id="live-location-badge" class="tag">Cargando ubicación...</span>
             <span id="live-length-badge" class="tag font-mono" title="Longitud del trazado">-- km</span>
+            <span class="tag font-mono tabular-nums">Hora: <strong id="live-updated-clock" class="text-white ml-1">--:--</strong></span>
           </div>
 
           <h1 id="live-track-title" class="font-display italic font-bold text-3xl sm:text-4xl text-white tracking-wide uppercase leading-none">
@@ -588,14 +589,11 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
           </div>
         </div>
 
-        <!-- Bandera y Reloj -->
+        <!-- Bandera -->
         <div class="flex flex-wrap items-center gap-3 font-mono text-xs text-lsa-mute">
           <div id="header-flag-banner" class="flex items-center gap-2 px-3.5 py-2 rounded-xl border bg-emerald-500/10 border-emerald-500/35 text-[#4ADE80] transition-all">
             <span id="header-flag-dot" class="w-2.5 h-2.5 rounded-full bg-[#33D17A]"></span>
             <span id="header-flag-title" class="font-display font-semibold text-xs tracking-wide">Pista libre</span>
-          </div>
-          <div class="bg-lsa-well border border-lsa-wire rounded-xl px-3.5 py-2 tabular-nums">
-            <span>Hora: <strong id="live-updated-clock" class="text-white">--:--</strong></span>
           </div>
         </div>
       </div>
@@ -803,6 +801,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
 
   <!-- JAVASCRIPT APPLICATION -->
   <script>
+    if (window.lucide) lucide.createIcons();
     let currentState = null;
     let currentMapZoom = 1;
     let displayedMarkersMap = new Map(); // guid -> DOM Element
@@ -1021,8 +1020,6 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
       // Render in-game chat and server logs
       try { renderChat(state.chat || []); } catch (e) { console.error('Error in renderChat:', e); }
       try { renderServerLogs(state.serverLogs || []); } catch (e) { console.error('Error in renderServerLogs:', e); }
-
-      try { if (window.lucide) lucide.createIcons(); } catch (e) {}
     }
 
     function updateFlagBanners(state) {
@@ -1419,7 +1416,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
         }
       };
 
-      const fragment = document.createDocumentFragment();
+      const orderedRows = [];
 
       drivers.forEach((d, idx) => {
         const key = String(d.guid || d.name || idx);
@@ -1532,7 +1529,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
         setCellHtml(tr.cells[10], speedText);
         setCellHtml(tr.cells[11], hitsHtml);
 
-        fragment.appendChild(tr);
+        orderedRows.push(tr);
       });
 
       // Remover pilotos que ya no están en la tabla
@@ -1544,7 +1541,13 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
         }
       }
 
-      tbody.appendChild(fragment);
+      // Reordenar SOLO las filas cuya posición en el DOM cambió (evita flickering)
+      orderedRows.forEach((tr, idx) => {
+        const currentAtIdx = tbody.children[idx];
+        if (currentAtIdx !== tr) {
+          tbody.insertBefore(tr, currentAtIdx || null);
+        }
+      });
 
       // FLIP: deslizar filas que cambiaron de posición
       for (const [key, tr] of timingRowsMap.entries()) {
@@ -1610,6 +1613,10 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
       const container = document.getElementById('server-logs-container');
       if (!container) return;
 
+      if (currentLeftTab === 'logs') {
+        const badge = document.getElementById('tab-count-badge');
+        if (badge) badge.textContent = (serverLogs ? serverLogs.length : 0) + ' eventos';
+      }
       if (!serverLogs || serverLogs.length === 0) {
         container.innerHTML = '<div class="text-lsa-mute italic py-8 text-center">No hay eventos ni incidentes registrados en esta sesión.</div>';
         return;
@@ -1628,10 +1635,14 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
           dotClass = 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.5)]';
           badgeClass = 'text-emerald-400 bg-emerald-500/15 border-emerald-500/30';
           badgeText = 'MEJORA';
-        } else if (kind === 'session' || kind === 'fastest' || type === 'Récord') {
+        } else if (kind === 'best' || kind === 'fastest' || type === 'Récord') {
           dotClass = 'bg-purple-400 shadow-[0_0_8px_rgba(192,132,252,0.5)]';
           badgeClass = 'text-purple-300 bg-purple-500/15 border-purple-500/30';
           badgeText = 'RÉCORD';
+        } else if (kind === 'session' || type === 'Sesión') {
+          dotClass = 'bg-zinc-300';
+          badgeClass = 'text-zinc-200 bg-white/10 border-white/20';
+          badgeText = 'SESIÓN';
         } else if (kind === 'cut' || type === 'Corte') {
           dotClass = 'bg-amber-400';
           badgeClass = 'text-amber-400 bg-amber-500/15 border-amber-500/30';
@@ -1651,9 +1662,13 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
         const lapSafe = escapeHtml(String(l.lap || ''));
 
         if (kind === 'personal' || type === 'Mejora') {
-          descHtml = '<strong class="text-white font-semibold">' + driverSafe + '</strong> mejora a <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono font-bold text-xs">' + lapSafe + '</span>';
-        } else if (kind === 'session' || kind === 'fastest' || type === 'Récord') {
-          descHtml = '<strong class="text-white font-semibold">' + driverSafe + '</strong> récord de sesión en <span class="px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-200 font-mono font-bold text-xs">' + lapSafe + '</span>';
+          descHtml = '<strong class="text-white font-semibold">' + driverSafe + '</strong> mejora' + (lapSafe ? ' a <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono font-bold text-xs">' + lapSafe + '</span>' : '');
+        } else if (kind === 'best' || kind === 'fastest' || type === 'Récord') {
+          descHtml = '<strong class="text-white font-semibold">' + driverSafe + '</strong> récord de sesión' + (lapSafe ? ' en <span class="px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-200 font-mono font-bold text-xs">' + lapSafe + '</span>' : '');
+        } else if (kind === 'session' || type === 'Sesión') {
+          const sLower = (l.driverName || '').toLowerCase();
+          const sName = sLower.includes('race') ? 'Carrera' : sLower.includes('qual') ? 'Clasificación' : sLower.includes('pract') ? 'Práctica' : driverSafe;
+          descHtml = 'Sesión de <strong class="text-white font-semibold">' + escapeHtml(sName) + '</strong> iniciada';
         } else if (kind === 'cut' || type === 'Corte') {
           const cuts = l.cuts || 1;
           descHtml = '<strong class="text-white font-semibold">' + driverSafe + '</strong> vuelta <span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono font-bold text-xs line-through">' + lapSafe + '</span> no cuenta: ' + cuts + (cuts === 1 ? ' corte' : ' cortes');
@@ -1970,10 +1985,10 @@ export const ACC_COMING_SOON_HTML = `<!DOCTYPE html>
   <div>
     <!-- CABECERA PRINCIPAL (Navbar vidrio sticky LSA 2026) -->
     <header class="site">
-      <div class="max-w-[1620px] mx-auto px-4 sm:px-6 h-[88px] flex items-center justify-between gap-4">
+      <div class="max-w-[1620px] mx-auto px-4 sm:px-6 h-[88px] flex items-center justify-between md:grid md:grid-cols-[1fr_auto_1fr] gap-4">
 
         <!-- LOGO LSA HORIZONTAL -->
-        <div class="flex items-center gap-4">
+        <div class="flex items-center gap-4 md:justify-self-start">
           <a href="https://latamsimracing.com/" target="_blank" rel="noopener noreferrer" class="block shrink-0">
             <img
               src="/logo-horizontal.svg"
@@ -1983,8 +1998,8 @@ export const ACC_COMING_SOON_HTML = `<!DOCTYPE html>
           </a>
         </div>
 
-        <!-- NAVBAR -->
-        <nav class="hidden md:flex items-center gap-2 site-nav-menu">
+        <!-- NAVBAR (Siempre centrada y fija en escritorio) -->
+        <nav class="hidden md:flex items-center gap-2 site-nav-menu md:justify-self-center">
           <a href="/" class="flex items-center gap-2">
             <span>Assetto Corsa</span>
           </a>
@@ -1998,7 +2013,7 @@ export const ACC_COMING_SOON_HTML = `<!DOCTYPE html>
         </nav>
 
         <!-- REDES SOCIALES -->
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2 md:justify-self-end">
           <a href="https://discord.gg/V9hq2EBSA" target="_blank" rel="noopener noreferrer" class="soc-btn" title="Discord Oficial LSA">
             <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.929 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.894.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>
           </a>
@@ -2027,7 +2042,7 @@ export const ACC_COMING_SOON_HTML = `<!DOCTYPE html>
         <div class="space-y-1.5">
           <div class="flex flex-wrap items-center justify-between lg:justify-start gap-2.5">
             <span class="kick">Resultados oficiales</span>
-            <span id="acc-live-badge" class="tag font-mono">● Broadcast Offline</span>
+            <span id="acc-live-badge" class="tag font-mono">● Broadcast desconectado</span>
           </div>
           <h1 class="font-display italic font-bold text-2xl sm:text-3xl text-white uppercase tracking-wide leading-tight">
             Assetto Corsa Competizione
@@ -2085,7 +2100,7 @@ export const ACC_COMING_SOON_HTML = `<!DOCTYPE html>
         </div>
       </section>
 
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-[14px]">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-[14px] items-start">
         <section class="lg:col-span-4 card p-4 space-y-3 max-h-[75vh] overflow-y-auto">
           <div class="flex items-center justify-between border-b border-lsa-wire pb-2.5">
             <h2 class="font-display italic font-bold uppercase tracking-wider text-sm text-white">Sesiones recientes</h2>
@@ -2178,12 +2193,31 @@ export const ACC_COMING_SOON_HTML = `<!DOCTYPE html>
       return String(str || '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
     }
 
+    function translateAccSessionType(type) {
+      const t = String(type || '').trim().toLowerCase();
+      if (!t) return 'Sesión';
+      if (t === 'r' || t.includes('race') || t.includes('carrera')) return 'Carrera';
+      if (t === 'q' || t.includes('qual') || t.includes('clasif')) return 'Clasificación';
+      if (t === 'fp' || t.startsWith('fp') || t.includes('pract')) return 'Práctica';
+      if (t.includes('superpole')) return 'Superpole';
+      if (t.includes('hotlap')) return 'Vuelta rápida';
+      if (t.includes('hotstint')) return 'Stint rápido';
+      return type;
+    }
+
     function renderSessionList() {
       const listEl = document.getElementById('acc-sessions-list');
       const countEl = document.getElementById('acc-sessions-count');
       const filtered = accActiveFilter === 'ALL'
         ? accAllSessions
-        : accAllSessions.filter((s) => (s.sessionType || '').toLowerCase() === accActiveFilter.toLowerCase());
+        : accAllSessions.filter((s) => {
+            const raw = (s.sessionType || '').toLowerCase();
+            const f = accActiveFilter.toLowerCase();
+            if (f === 'race') return raw === 'r' || raw.includes('race') || raw.includes('carrera');
+            if (f === 'qualifying') return raw === 'q' || raw.includes('qual') || raw.includes('clasif');
+            if (f === 'practice') return raw === 'fp' || raw.startsWith('fp') || raw.includes('pract');
+            return raw === f;
+          });
 
       countEl.textContent = filtered.length + ' sesiones';
       if (filtered.length === 0) {
@@ -2193,16 +2227,17 @@ export const ACC_COMING_SOON_HTML = `<!DOCTYPE html>
 
       listEl.innerHTML = filtered.map((s) => {
         const active = s.filename === accSelectedFile;
-        const badgeColor = s.sessionType === 'Race'
-          ? 'bg-lsa-red/20 text-lsa-red border-lsa-red/40'
-          : s.sessionType === 'Qualifying'
-            ? 'bg-lsa-gold/20 text-lsa-gold border-lsa-gold/40'
-            : 'bg-lsa-cyan/20 text-lsa-cyan border-lsa-cyan/40';
+        const labelEs = translateAccSessionType(s.sessionType);
+        const badgeClass = labelEs === 'Carrera'
+          ? 'tag bad text-[10px]'
+          : labelEs === 'Clasificación'
+            ? 'tag warn text-[10px]'
+            : 'tag done text-[10px]';
         return \`
           <button onclick="loadAccDetail('\${escapeHtml(s.filename)}')" class="w-full text-left p-3 rounded-xl border transition-all \${active ? 'bg-lsa-raise border-lsa-wire2 shadow-lg' : 'bg-lsa-well border-lsa-wire hover:border-lsa-wire2'}">
             <div class="flex items-center justify-between gap-2">
               <span class="font-display font-bold text-white uppercase text-sm">\${escapeHtml(s.trackName)}</span>
-              <span class="text-[10px] font-bold px-2 py-0.5 rounded border uppercase \${badgeColor}">\${escapeHtml(s.sessionType)}</span>
+              <span class="\${badgeClass}">\${escapeHtml(labelEs)}</span>
             </div>
             <div class="text-[11px] text-lsa-mute truncate mt-1">\${escapeHtml(s.serverName)}</div>
             <div class="flex items-center justify-between text-[11px] font-mono text-lsa-mute mt-1.5">
@@ -2225,7 +2260,7 @@ export const ACC_COMING_SOON_HTML = `<!DOCTYPE html>
         if (!resp.ok) throw new Error('HTTP ' + resp.status);
         const detail = await resp.json();
 
-        document.getElementById('acc-detail-title').textContent = (detail.track || '').toUpperCase() + ' — ' + (detail.sessionType || '');
+        document.getElementById('acc-detail-title').textContent = (detail.track || '').toUpperCase() + ' — ' + translateAccSessionType(detail.sessionType);
         document.getElementById('acc-detail-subtitle').textContent = detail.serverName + ' • ' + detail.totalLaps + ' vueltas totales' + (detail.isWet ? ' • Pista húmeda' : '');
         const bestBox = document.getElementById('acc-detail-best');
         bestBox.classList.remove('hidden');
@@ -2298,7 +2333,7 @@ export const ACC_COMING_SOON_HTML = `<!DOCTYPE html>
         if (!state || !state.liveConnected) {
           latestLiveState = null;
           livePanel.classList.add('hidden');
-          liveBadge.textContent = '● Broadcast Offline';
+          liveBadge.textContent = '● Broadcast desconectado';
           liveBadge.className = 'tag font-mono';
           return;
         }
@@ -2347,7 +2382,7 @@ export const ACC_COMING_SOON_HTML = `<!DOCTYPE html>
           liveFlag.className = 'text-[10px] font-bold px-2 py-0.5 rounded border uppercase bg-emerald-500/15 text-emerald-300 border-emerald-500/40';
         }
 
-        document.getElementById('acc-live-track').textContent = (state.trackName || 'ACC').toUpperCase() + ' — ' + (state.sessionType || '');
+        document.getElementById('acc-live-track').textContent = (state.trackName || 'ACC').toUpperCase() + ' — ' + translateAccSessionType(state.sessionType);
         document.getElementById('acc-live-meta').textContent =
           'Restante: ' + (state.timeLeftFormatted || '--:--') +
           ' • Aire: ' + state.ambientTemp + '°C • Pista: ' + state.trackTemp + '°C' +
@@ -2744,12 +2779,31 @@ export const MAINTENANCE_HTML = `<!DOCTYPE html>
       return String(str || '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
     }
 
+    function translateAccSessionType(type) {
+      const t = String(type || '').trim().toLowerCase();
+      if (!t) return 'Sesión';
+      if (t === 'r' || t.includes('race') || t.includes('carrera')) return 'Carrera';
+      if (t === 'q' || t.includes('qual') || t.includes('clasif')) return 'Clasificación';
+      if (t === 'fp' || t.startsWith('fp') || t.includes('pract')) return 'Práctica';
+      if (t.includes('superpole')) return 'Superpole';
+      if (t.includes('hotlap')) return 'Vuelta rápida';
+      if (t.includes('hotstint')) return 'Stint rápido';
+      return type;
+    }
+
     function renderSessionList() {
       const listEl = document.getElementById('acc-sessions-list');
       const countEl = document.getElementById('acc-sessions-count');
       const filtered = accActiveFilter === 'ALL'
         ? accAllSessions
-        : accAllSessions.filter((s) => (s.sessionType || '').toLowerCase() === accActiveFilter.toLowerCase());
+        : accAllSessions.filter((s) => {
+            const raw = (s.sessionType || '').toLowerCase();
+            const f = accActiveFilter.toLowerCase();
+            if (f === 'race') return raw === 'r' || raw.includes('race') || raw.includes('carrera');
+            if (f === 'qualifying') return raw === 'q' || raw.includes('qual') || raw.includes('clasif');
+            if (f === 'practice') return raw === 'fp' || raw.startsWith('fp') || raw.includes('pract');
+            return raw === f;
+          });
 
       countEl.textContent = filtered.length + ' sesiones';
       if (filtered.length === 0) {
@@ -2759,16 +2813,17 @@ export const MAINTENANCE_HTML = `<!DOCTYPE html>
 
       listEl.innerHTML = filtered.map((s) => {
         const active = s.filename === accSelectedFile;
-        const badgeColor = s.sessionType === 'Race'
-          ? 'bg-lsa-red/20 text-lsa-red border-lsa-red/40'
-          : s.sessionType === 'Qualifying'
-            ? 'bg-lsa-gold/20 text-lsa-gold border-lsa-gold/40'
-            : 'bg-lsa-cyan/20 text-lsa-cyan border-lsa-cyan/40';
+        const labelEs = translateAccSessionType(s.sessionType);
+        const badgeClass = labelEs === 'Carrera'
+          ? 'tag bad text-[10px]'
+          : labelEs === 'Clasificación'
+            ? 'tag warn text-[10px]'
+            : 'tag done text-[10px]';
         return \`
           <button onclick="loadAccDetail('\${escapeHtml(s.filename)}')" class="w-full text-left p-3 rounded-xl border transition-all \${active ? 'bg-lsa-raise border-lsa-wire2 shadow-lg' : 'bg-lsa-well border-lsa-wire hover:border-lsa-wire2'}">
             <div class="flex items-center justify-between gap-2">
               <span class="font-display font-bold text-white uppercase text-sm">\${escapeHtml(s.trackName)}</span>
-              <span class="text-[10px] font-bold px-2 py-0.5 rounded border uppercase \${badgeColor}">\${escapeHtml(s.sessionType)}</span>
+              <span class="\${badgeClass}">\${escapeHtml(labelEs)}</span>
             </div>
             <div class="text-[11px] text-lsa-mute truncate mt-1">\${escapeHtml(s.serverName)}</div>
             <div class="flex items-center justify-between text-[11px] font-mono text-lsa-mute mt-1.5">
@@ -2791,7 +2846,7 @@ export const MAINTENANCE_HTML = `<!DOCTYPE html>
         if (!resp.ok) throw new Error('HTTP ' + resp.status);
         const detail = await resp.json();
 
-        document.getElementById('acc-detail-title').textContent = (detail.track || '').toUpperCase() + ' — ' + (detail.sessionType || '');
+        document.getElementById('acc-detail-title').textContent = (detail.track || '').toUpperCase() + ' — ' + translateAccSessionType(detail.sessionType);
         document.getElementById('acc-detail-subtitle').textContent = detail.serverName + ' • ' + detail.totalLaps + ' vueltas totales' + (detail.isWet ? ' • Pista húmeda' : '');
         const bestBox = document.getElementById('acc-detail-best');
         bestBox.classList.remove('hidden');
@@ -2864,7 +2919,7 @@ export const MAINTENANCE_HTML = `<!DOCTYPE html>
         if (!state || !state.liveConnected) {
           latestLiveState = null;
           livePanel.classList.add('hidden');
-          liveBadge.textContent = '● Broadcast Offline';
+          liveBadge.textContent = '● Broadcast desconectado';
           liveBadge.className = 'tag font-mono';
           return;
         }
@@ -2913,7 +2968,7 @@ export const MAINTENANCE_HTML = `<!DOCTYPE html>
           liveFlag.className = 'text-[10px] font-bold px-2 py-0.5 rounded border uppercase bg-emerald-500/15 text-emerald-300 border-emerald-500/40';
         }
 
-        document.getElementById('acc-live-track').textContent = (state.trackName || 'ACC').toUpperCase() + ' — ' + (state.sessionType || '');
+        document.getElementById('acc-live-track').textContent = (state.trackName || 'ACC').toUpperCase() + ' — ' + translateAccSessionType(state.sessionType);
         document.getElementById('acc-live-meta').textContent =
           'Restante: ' + (state.timeLeftFormatted || '--:--') +
           ' • Aire: ' + state.ambientTemp + '°C • Pista: ' + state.trackTemp + '°C' +

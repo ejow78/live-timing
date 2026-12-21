@@ -129,6 +129,61 @@ export function startWebServer(discordClient: any = null): http.Server {
         return;
       }
 
+      // 2a-bis. Proxy cacheado de insignia de auto (/content/cars/<car>/ui/badge.png)
+      if (req.method === 'GET' && pathname === '/api/live/car-badge.png') {
+        const rawCar = (url.searchParams.get('car') || '').trim();
+        const safeCar = rawCar.replace(/[^a-zA-Z0-9._-]/g, '');
+        if (!safeCar) {
+          res.writeHead(400);
+          res.end('Missing car');
+          return;
+        }
+        const cacheKey = `badge:${safeCar}`;
+        const cached = imageCache.get(cacheKey);
+        if (cached && Date.now() - cached.fetchedAt < 600_000) {
+          res.writeHead(200, {
+            'Content-Type': cached.contentType,
+            'Cache-Control': 'public, max-age=86400',
+          });
+          res.end(cached.buffer);
+          return;
+        }
+        const baseUrls = [
+          (env.EMPEROR_WEB_URL || '').replace(/\/+$/, ''),
+          env.emperorHttpBaseUrl.replace(/\/+$/, ''),
+        ].filter(Boolean);
+        let found: { buffer: Buffer; contentType: string } | null = null;
+        for (const base of baseUrls) {
+          try {
+            const resp = await fetch(`${base}/content/cars/${encodeURIComponent(safeCar)}/ui/badge.png`, {
+              signal: AbortSignal.timeout(4000),
+            });
+            if (resp.ok) {
+              const arrBuf = await resp.arrayBuffer();
+              found = {
+                buffer: Buffer.from(arrBuf),
+                contentType: resp.headers.get('content-type') || 'image/png',
+              };
+              break;
+            }
+          } catch {
+            // try next base
+          }
+        }
+        if (!found) {
+          res.writeHead(404);
+          res.end('Badge not found');
+          return;
+        }
+        imageCache.set(cacheKey, { ...found, fetchedAt: Date.now() });
+        res.writeHead(200, {
+          'Content-Type': found.contentType,
+          'Cache-Control': 'public, max-age=86400',
+        });
+        res.end(found.buffer);
+        return;
+      }
+
       // 2. Estado y Mapa en Tiempo Real (snapshot HTTP)
       if ((req.method === 'GET' || req.method === 'HEAD') && pathname === '/api/live') {
         const state = liveTimingService.getState();
