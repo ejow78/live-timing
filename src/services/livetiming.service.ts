@@ -809,6 +809,7 @@ export class LiveTimingService {
             d.isOnline = false;
             d.status = 'gone';
             d.isInPits = false;
+            d.hasPosition = false;
             d.speedKmh = 0;
           }
         }
@@ -843,7 +844,7 @@ export class LiveTimingService {
 
         for (const car of positionsData.cars) {
           for (const d of this.allPlayersByGuid.values()) {
-            if (d.carId === car.carId) {
+            if (d.carId === car.carId && d.isOnline && d.status !== 'gone') {
               const speedKmh = Math.round(Number(car.speedKmh ?? d.speedKmh));
               const hasPos = car.mapX !== null && car.mapX !== undefined && car.mapY !== null && car.mapY !== undefined;
               const px = Number(car.mapX ?? 0);
@@ -1034,6 +1035,7 @@ export class LiveTimingService {
         d.isOnline = false;
         d.status = 'gone';
         d.isInPits = false;
+        d.hasPosition = false;
         d.speedKmh = 0;
       }
     }
@@ -1304,6 +1306,8 @@ export class LiveTimingService {
           d.isOnline = false;
           d.status = 'gone';
           d.isInPits = false;
+          d.hasPosition = false;
+          d.speedKmh = 0;
         }
       }
 
@@ -1469,6 +1473,7 @@ export class LiveTimingService {
           d.isOnline = false;
           d.status = 'gone';
           d.isInPits = false;
+          d.hasPosition = false;
           d.speedKmh = 0;
         }
       }

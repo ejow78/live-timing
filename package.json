@@ -6,7 +6,7 @@
   "main": "dist/index.js",
   "scripts": {
     "dev": "tsx watch src/index.ts",
-    "build": "tsc && node -e \"const fs = require('fs'); fs.copyFileSync('src/web/logo.png', 'dist/web/logo.png')\"",
+    "build": "tsc && node -e \"const fs = require('fs'); for (const f of ['logo.png','logo-horizontal.svg','logo-horizontal.png','favicon.svg','favicon-32x32.png','favicon-48x48.png','android-chrome-512x512.png','apple-touch-icon.png','favicon.ico']) { if (fs.existsSync('src/web/' + f)) fs.copyFileSync('src/web/' + f, 'dist/web/' + f); }\"",
     "build:exe": "C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe /nologo /optimize+ /target:exe /out:dist-exe\\LSA-ACC-Broadcast.exe /reference:System.Web.Extensions.dll scripts\\AccBroadcastAgent.cs",
     "start": "node dist/index.js"
   },

@@ -39,24 +39,37 @@ export function startWebServer(discordClient: any = null): http.Server {
     }
 
     try {
-      // 0. Servir Logo LSA Oficial
-      if (req.method === 'GET' && (pathname === '/logo.png' || pathname === '/Logo_LSA.png' || pathname === '/favicon.ico')) {
+      // 0. Servir Assets Oficiales LSA (Logo Horizontal SVG, Favicon, Logo PNG)
+      const staticAssets: Record<string, { file: string; mime: string }> = {
+        '/logo.png': { file: 'logo.png', mime: 'image/png' },
+        '/Logo_LSA.png': { file: 'logo.png', mime: 'image/png' },
+        '/logo-horizontal.svg': { file: 'logo-horizontal.svg', mime: 'image/svg+xml; charset=utf-8' },
+        '/logo-horizontal.png': { file: 'logo-horizontal.png', mime: 'image/png' },
+        '/favicon.svg': { file: 'favicon.svg', mime: 'image/svg+xml; charset=utf-8' },
+        '/favicon-32x32.png': { file: 'favicon-32x32.png', mime: 'image/png' },
+        '/favicon-48x48.png': { file: 'favicon-48x48.png', mime: 'image/png' },
+        '/android-chrome-512x512.png': { file: 'android-chrome-512x512.png', mime: 'image/png' },
+        '/apple-touch-icon.png': { file: 'apple-touch-icon.png', mime: 'image/png' },
+        '/favicon.ico': { file: 'favicon.ico', mime: 'image/x-icon' },
+      };
+      if (req.method === 'GET' && staticAssets[pathname]) {
+        const asset = staticAssets[pathname];
         try {
-          let logoPath = path.join(__dirname, 'logo.png');
-          if (!fs.existsSync(logoPath)) {
-            const fallback = path.resolve(process.cwd(), 'src/web/logo.png');
-            if (fs.existsSync(fallback)) logoPath = fallback;
+          let assetPath = path.join(__dirname, asset.file);
+          if (!fs.existsSync(assetPath)) {
+            const fallback = path.resolve(process.cwd(), 'src/web', asset.file);
+            if (fs.existsSync(fallback)) assetPath = fallback;
           }
-          const logoBuf = await fs.promises.readFile(logoPath);
+          const buf = await fs.promises.readFile(assetPath);
           res.writeHead(200, {
-            'Content-Type': 'image/png',
+            'Content-Type': asset.mime,
             'Cache-Control': 'public, max-age=86400',
           });
-          res.end(logoBuf);
+          res.end(buf);
           return;
         } catch {
           res.writeHead(404);
-          res.end('Logo not found');
+          res.end('Asset not found');
           return;
         }
       }

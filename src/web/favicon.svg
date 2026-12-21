@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+  <rect x="0" y="0" width="120" height="120" rx="22" fill="#E10600" />
+  <g transform="translate(12.00, 12.00) scale(0.8)">
+    
+        <g>
+          <!-- Wide-proportioned luxury geometric LSA -->
+          <path d="M 10 26 H 19.5 V 62.5 H 34.5 V 72 H 10 Z" fill="#FFFFFF" />
+          <path d="M 47 26 H 73 V 35 H 52.5 V 44.5 H 69 L 73 48.5 V 68 L 69 72 H 43 V 63 H 63.5 V 53.5 H 47 L 43 49.5 V 30 Z" fill="#FFFFFF" />
+          <path d="M 78 72 L 89.5 26 H 98.5 L 110 72 H 100.8 L 98.5 62 H 89.5 L 87.2 72 Z M 91.2 54 H 96.8 L 94 40.5 Z" fill="#FFFFFF" />
+          <!-- Unified 3-stripe bar cleanly aligned below LSA -->
+          <polygon points="13.00,80.00 18.80,80.00 17.30,85.80 11.50,85.80" fill="#FFFFFF" />
+          <polygon points="24.60,80.00 30.40,80.00 28.90,85.80 23.10,85.80" fill="#FFFFFF" />
+          <polygon points="36.20,80.00 42.00,80.00 40.50,85.80 34.70,85.80" fill="#FFFFFF" />
+          <polygon points="47.80,80.00 53.60,80.00 52.10,85.80 46.30,85.80" fill="#FFFFFF" />
+          <polygon points="17.30,85.80 23.10,85.80 21.60,91.60 15.80,91.60" fill="#FFFFFF" />
+          <polygon points="28.90,85.80 34.70,85.80 33.20,91.60 27.40,91.60" fill="#FFFFFF" />
+          <polygon points="40.50,85.80 46.30,85.80 44.80,91.60 39.00,91.60" fill="#FFFFFF" />
+          <polygon points="52.10,85.80 57.90,85.80 56.40,91.60 50.60,91.60" fill="#FFFFFF" />
+          <polygon points="64.60,80.00 70.40,80.00 68.90,85.80 63.10,85.80" fill="#F2B92B" />
+          <polygon points="76.20,80.00 82.00,80.00 80.50,85.80 74.70,85.80" fill="#F2B92B" />
+          <polygon points="68.90,85.80 74.70,85.80 73.20,91.60 67.40,91.60" fill="#F2B92B" />
+          <polygon points="80.50,85.80 86.30,85.80 84.80,91.60 79.00,91.60" fill="#F2B92B" />
+          <polygon points="93.00,80.00 98.80,80.00 97.30,85.80 91.50,85.80" fill="#0B0D10" />
+          <polygon points="104.60,80.00 110.40,80.00 108.90,85.80 103.10,85.80" fill="#0B0D10" />
+          <polygon points="97.30,85.80 103.10,85.80 101.60,91.60 95.80,91.60" fill="#0B0D10" />
+        </g>
+      
+  </g>
+</svg>
