@@ -142,9 +142,10 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
       position: sticky;
       top: 0;
       z-index: 60;
-      background: linear-gradient(180deg, rgba(11, 11, 12, .72), rgba(11, 11, 12, .35));
-      -webkit-backdrop-filter: blur(14px) saturate(150%);
-      backdrop-filter: blur(14px) saturate(150%);
+      background: linear-gradient(180deg, rgba(11, 11, 12, .82), rgba(11, 11, 12, .55));
+      -webkit-backdrop-filter: blur(8px);
+      backdrop-filter: blur(8px);
+      transform: translateZ(0);
       border-bottom: 1px solid rgba(255, 255, 255, .06);
       transition: background .25s, box-shadow .25s, border-color .25s;
     }
@@ -298,8 +299,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
       font: 600 11.5px var(--body);
       color: var(--mute-2);
       padding: 9px 6px;
-      background: rgba(21, 21, 23, .92);
-      backdrop-filter: blur(12px);
+      background: #151517;
       border-bottom: 1px solid var(--wire);
       white-space: nowrap;
     }
@@ -406,13 +406,15 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
       pointer-events: none;
     }
 
-    /* Fluid Car Marker */
+    /* Fluid Car Marker (GPU-only transform3d) */
     .car-marker {
       position: absolute;
+      left: 0;
+      top: 0;
       width: 0;
       height: 0;
-      transition: left var(--car-trans) linear, top var(--car-trans) linear;
-      will-change: left, top;
+      transition: transform var(--car-trans) linear;
+      will-change: transform;
       z-index: 20;
       pointer-events: none;
     }
@@ -618,14 +620,14 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
             <div class="map-grid-overlay"></div>
 
             <!-- Controles flotantes de Zoom -->
-            <div class="absolute top-3 right-3 z-30 flex items-center gap-1 bg-lsa-well/90 backdrop-blur border border-lsa-wire rounded-lg p-1">
+            <div class="absolute top-3 right-3 z-30 flex items-center gap-1 bg-lsa-well/95 border border-lsa-wire rounded-lg p-1">
               <button onclick="adjustMapZoom(-0.2)" class="px-2 py-0.5 text-xs font-mono text-lsa-ink2 hover:text-white hover:bg-lsa-chip rounded" title="Alejar">-</button>
               <button onclick="resetMapZoom()" id="map-zoom-label" class="px-2 py-0.5 text-xs font-mono text-white hover:bg-lsa-chip rounded tabular-nums" title="Restaurar Zoom">100%</button>
               <button onclick="adjustMapZoom(0.2)" class="px-2 py-0.5 text-xs font-mono text-lsa-ink2 hover:text-white hover:bg-lsa-chip rounded" title="Acercar">+</button>
             </div>
 
             <!-- Bandera Flotante en el Mapa -->
-            <div id="map-flag-pill" class="absolute top-3 left-3 z-30 flex items-center gap-2 px-3 py-1 rounded-full text-xs font-display font-semibold bg-lsa-well/90 backdrop-blur border border-emerald-500/35 text-[#4ADE80]">
+            <div id="map-flag-pill" class="absolute top-3 left-3 z-30 flex items-center gap-2 px-3 py-1 rounded-full text-xs font-display font-semibold bg-lsa-well/95 border border-emerald-500/35 text-[#4ADE80]">
               <span id="map-flag-dot" class="w-2 h-2 rounded-full bg-[#33D17A]"></span>
               <span id="map-flag-text">Pista libre</span>
             </div>
@@ -1035,29 +1037,49 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
       if (state.trackFlag === 'yellow') {
         if (banner) banner.className = 'flex items-center gap-2 px-3.5 py-2 rounded-xl border bg-amber-500/12 border-amber-500/45 text-[#F2B92B] transition-all';
         if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-[#F2B92B] animate-ping';
-        if (pill) pill.className = 'absolute top-3 left-3 z-30 flex items-center gap-2 px-3 py-1 rounded-full text-xs font-display font-semibold bg-lsa-well/90 backdrop-blur border border-amber-500/45 text-[#F2B92B]';
+        if (pill) pill.className = 'absolute top-3 left-3 z-30 flex items-center gap-2 px-3 py-1 rounded-full text-xs font-display font-semibold bg-lsa-well/95 border border-amber-500/45 text-[#F2B92B]';
         if (pillDot) pillDot.className = 'w-2 h-2 rounded-full bg-[#F2B92B] animate-ping';
         if (pillText) pillText.textContent = 'Amarilla S' + (state.yellowSectors || []).join(',');
       } else if (state.trackFlag === 'checkered') {
         if (banner) banner.className = 'flex items-center gap-2 px-3.5 py-2 rounded-xl border bg-purple-500/14 border-purple-500/45 text-[#C9A2FF] transition-all';
         if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-[#A24BFF]';
-        if (pill) pill.className = 'absolute top-3 left-3 z-30 flex items-center gap-2 px-3 py-1 rounded-full text-xs font-display font-semibold bg-lsa-well/90 backdrop-blur border border-purple-500/45 text-[#C9A2FF]';
+        if (pill) pill.className = 'absolute top-3 left-3 z-30 flex items-center gap-2 px-3 py-1 rounded-full text-xs font-display font-semibold bg-lsa-well/95 border border-purple-500/45 text-[#C9A2FF]';
         if (pillDot) pillDot.className = 'w-2 h-2 rounded-full bg-[#A24BFF]';
         if (pillText) pillText.textContent = 'Bandera a cuadros';
       } else {
         if (banner) banner.className = 'flex items-center gap-2 px-3.5 py-2 rounded-xl border bg-emerald-500/10 border-emerald-500/35 text-[#4ADE80] transition-all';
         if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-[#33D17A]';
-        if (pill) pill.className = 'absolute top-3 left-3 z-30 flex items-center gap-2 px-3 py-1 rounded-full text-xs font-display font-semibold bg-lsa-well/90 backdrop-blur border border-emerald-500/35 text-[#4ADE80]';
+        if (pill) pill.className = 'absolute top-3 left-3 z-30 flex items-center gap-2 px-3 py-1 rounded-full text-xs font-display font-semibold bg-lsa-well/95 border border-emerald-500/35 text-[#4ADE80]';
         if (pillDot) pillDot.className = 'w-2 h-2 rounded-full bg-[#33D17A]';
         if (pillText) pillText.textContent = 'Pista libre';
       }
     }
 
-    // PERSISTENT DOM MARKERS FOR SILKY SMOOTH 60FPS TRACKING
+    // PERSISTENT DOM MARKERS FOR SILKY SMOOTH 60FPS TRACKING (GPU transform3d)
+    function setMarkerTransform(markerEl, pctX, pctY, overlayW, overlayH) {
+      if (overlayW > 0 && overlayH > 0) {
+        const pxX = (pctX / 100) * overlayW;
+        const pxY = (pctY / 100) * overlayH;
+        markerEl.style.transform = 'translate3d(' + pxX.toFixed(1) + 'px,' + pxY.toFixed(1) + 'px,0)';
+      }
+    }
+
+    const mapImgEl = document.getElementById('map-img');
+    if (mapImgEl) {
+      mapImgEl.addEventListener('load', () => {
+        if (currentState) renderSmoothMapMarkers(currentState.drivers || [], currentState.collisions || []);
+      });
+    }
+    addEventListener('resize', () => {
+      if (currentState) renderSmoothMapMarkers(currentState.drivers || [], currentState.collisions || []);
+    }, { passive: true });
+
     function renderSmoothMapMarkers(drivers, collisions) {
       const overlay = document.getElementById('map-markers-overlay');
       if (!overlay) return;
 
+      const overlayW = overlay.clientWidth;
+      const overlayH = overlay.clientHeight;
       const activeGuids = new Set();
 
       for (const d of drivers) {
@@ -1087,28 +1109,47 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
           \`;
           overlay.appendChild(markerEl);
           displayedMarkersMap.set(d.guid, markerEl);
-          markerEl.style.left = pctX.toFixed(3) + '%';
-          markerEl.style.top = pctY.toFixed(3) + '%';
+          setMarkerTransform(markerEl, pctX, pctY, overlayW, overlayH);
           markerEl._lastX = pctX;
           markerEl._lastY = pctY;
+          markerEl._lastW = overlayW;
           markerEl._lastPits = d.isInPits;
         } else {
-          const posEl = markerEl.querySelector('.marker-pos');
-          const gearEl = markerEl.querySelector('.marker-gear');
-          const nameEl = markerEl.querySelector('.marker-name');
-          const speedEl = markerEl.querySelector('.marker-speed');
-          const dotEl = markerEl.querySelector('.car-marker-dot');
+          const posText = 'P' + d.position;
+          const gearText = 'M' + gDisplay;
+          const gearCls = 'marker-gear px-1 py-0.2 rounded text-[10px] font-mono font-bold ' + gearBadgeClass(gDisplay);
+          const nameText = d.initials || d.name;
 
-          if (posEl) posEl.textContent = 'P' + d.position;
-          if (gearEl) {
-            gearEl.textContent = 'M' + gDisplay;
-            gearEl.className = 'marker-gear px-1 py-0.2 rounded text-[10px] font-mono font-bold ' + gearBadgeClass(gDisplay);
+          if (markerEl._lastPos !== posText) {
+            const posEl = markerEl.querySelector('.marker-pos');
+            if (posEl) posEl.textContent = posText;
+            markerEl._lastPos = posText;
           }
-          if (nameEl) nameEl.textContent = d.initials || d.name;
-          if (speedEl) speedEl.textContent = speedOrBox;
-          if (dotEl) {
-            dotEl.style.backgroundColor = dotColor;
-            dotEl.style.color = dotColor;
+          if (markerEl._lastGear !== gearText) {
+            const gearEl = markerEl.querySelector('.marker-gear');
+            if (gearEl) {
+              gearEl.textContent = gearText;
+              gearEl.className = gearCls;
+            }
+            markerEl._lastGear = gearText;
+          }
+          if (markerEl._lastName !== nameText) {
+            const nameEl = markerEl.querySelector('.marker-name');
+            if (nameEl) nameEl.textContent = nameText;
+            markerEl._lastName = nameText;
+          }
+          if (markerEl._lastSpeed !== speedOrBox) {
+            const speedEl = markerEl.querySelector('.marker-speed');
+            if (speedEl) speedEl.textContent = speedOrBox;
+            markerEl._lastSpeed = speedOrBox;
+          }
+          if (markerEl._lastColor !== dotColor) {
+            const dotEl = markerEl.querySelector('.car-marker-dot');
+            if (dotEl) {
+              dotEl.style.backgroundColor = dotColor;
+              dotEl.style.color = dotColor;
+            }
+            markerEl._lastColor = dotColor;
           }
 
           // Anti-warp: Si el auto se teletransporta (entra/sale de pits o resetea a box), reposicionar instantáneo sin transición
@@ -1119,17 +1160,16 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
 
           if (dist > 18 || pitChanged) {
             markerEl.style.transition = 'none';
-            markerEl.style.left = pctX.toFixed(3) + '%';
-            markerEl.style.top = pctY.toFixed(3) + '%';
-            void markerEl.offsetHeight; // forzar reflow
+            setMarkerTransform(markerEl, pctX, pctY, overlayW, overlayH);
+            void markerEl.offsetHeight;
             markerEl.style.transition = '';
-          } else if (pctX !== prevX || pctY !== prevY) {
-            markerEl.style.left = pctX.toFixed(3) + '%';
-            markerEl.style.top = pctY.toFixed(3) + '%';
+          } else if (pctX !== prevX || pctY !== prevY || markerEl._lastW !== overlayW) {
+            setMarkerTransform(markerEl, pctX, pctY, overlayW, overlayH);
           }
 
           markerEl._lastX = pctX;
           markerEl._lastY = pctY;
+          markerEl._lastW = overlayW;
           markerEl._lastPits = d.isInPits;
         }
       }
@@ -1378,6 +1418,8 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
     const timingRowsMap = new Map();
     const prevPositionsMap = new Map();
 
+    let prevTableOrderSig = '';
+
     function renderTimingTable(drivers, fastestLap, bestSectors) {
       const tbody = document.getElementById('timing-table-tbody');
       if (!tbody) return;
@@ -1385,6 +1427,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
       if (!drivers || drivers.length === 0) {
         timingRowsMap.clear();
         prevPositionsMap.clear();
+        prevTableOrderSig = '';
         tbody.innerHTML = '<tr><td colspan="12" class="py-12 text-center text-lsa-mute font-mono text-sm">Todavía no hay datos registrados</td></tr>';
         return;
       }
@@ -1394,10 +1437,16 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
         tbody.innerHTML = '';
       }
 
-      // Medir posiciones previas para FLIP
+      // Solo medir getBoundingClientRect() si realmente cambió el orden de las filas (evita reflow en cada tick)
+      const newOrderSig = drivers.map((d, idx) => String(d.guid || d.name || idx)).join('|');
+      const orderChanged = prevTableOrderSig !== '' && prevTableOrderSig !== newOrderSig;
+      prevTableOrderSig = newOrderSig;
+
       const oldTops = new Map();
-      for (const [key, tr] of timingRowsMap.entries()) {
-        oldTops.set(key, tr.getBoundingClientRect().top);
+      if (orderChanged) {
+        for (const [key, tr] of timingRowsMap.entries()) {
+          oldTops.set(key, tr.getBoundingClientRect().top);
+        }
       }
 
       const activeKeys = new Set();
@@ -1549,29 +1598,36 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
         }
       });
 
-      // FLIP: deslizar filas que cambiaron de posición
-      for (const [key, tr] of timingRowsMap.entries()) {
-        const oldTop = oldTops.get(key);
-        if (oldTop === undefined) continue;
-        const newTop = tr.getBoundingClientRect().top;
-        const delta = oldTop - newTop;
-        if (Math.abs(delta) > 1) {
-          tr.style.transition = 'none';
-          tr.style.transform = 'translateY(' + delta + 'px)';
-          requestAnimationFrame(() => {
-            tr.style.transition = 'transform 300ms cubic-bezier(.2,.8,.2,1)';
-            tr.style.transform = '';
-          });
+      // FLIP: deslizar filas solo cuando cambió el orden
+      if (orderChanged) {
+        for (const [key, tr] of timingRowsMap.entries()) {
+          const oldTop = oldTops.get(key);
+          if (oldTop === undefined) continue;
+          const newTop = tr.getBoundingClientRect().top;
+          const delta = oldTop - newTop;
+          if (Math.abs(delta) > 1) {
+            tr.style.transition = 'none';
+            tr.style.transform = 'translateY(' + delta + 'px)';
+            requestAnimationFrame(() => {
+              tr.style.transition = 'transform 300ms cubic-bezier(.2,.8,.2,1)';
+              tr.style.transform = '';
+            });
+          }
         }
       }
     }
 
+    let lastChatSig = '';
     function renderChat(chatList) {
       const container = document.getElementById('chat-messages-container');
       const badge = document.getElementById('chat-count-badge');
       if (!container) return;
 
-      if (badge) badge.textContent = chatList.length + ' msgs';
+      const sig = chatList ? (chatList.length + ':' + (chatList[0]?.id || chatList[0]?.time || '')) : '0';
+      if (sig === lastChatSig) return;
+      lastChatSig = sig;
+
+      if (badge) badge.textContent = (chatList ? chatList.length : 0) + ' msgs';
 
       if (!chatList || chatList.length === 0) {
         container.innerHTML = '<div class="text-lsa-mute italic py-8 text-center">Esperando mensajes en el chat del juego...</div>';
@@ -1609,6 +1665,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
       return 'hace ' + days + ' d';
     }
 
+    let lastLogsSig = '';
     function renderServerLogs(serverLogs) {
       const container = document.getElementById('server-logs-container');
       if (!container) return;
@@ -1617,6 +1674,10 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
         const badge = document.getElementById('tab-count-badge');
         if (badge) badge.textContent = (serverLogs ? serverLogs.length : 0) + ' eventos';
       }
+      const sig = serverLogs ? (serverLogs.length + ':' + (serverLogs[0]?.id || '')) : '0';
+      if (sig === lastLogsSig) return;
+      lastLogsSig = sig;
+
       if (!serverLogs || serverLogs.length === 0) {
         container.innerHTML = '<div class="text-lsa-mute italic py-8 text-center">No hay eventos ni incidentes registrados en esta sesión.</div>';
         return;
@@ -1871,9 +1932,10 @@ export const ACC_COMING_SOON_HTML = `<!DOCTYPE html>
       position: sticky;
       top: 0;
       z-index: 60;
-      background: linear-gradient(180deg, rgba(11, 11, 12, .72), rgba(11, 11, 12, .35));
-      -webkit-backdrop-filter: blur(14px) saturate(150%);
-      backdrop-filter: blur(14px) saturate(150%);
+      background: linear-gradient(180deg, rgba(11, 11, 12, .82), rgba(11, 11, 12, .55));
+      -webkit-backdrop-filter: blur(8px);
+      backdrop-filter: blur(8px);
+      transform: translateZ(0);
       border-bottom: 1px solid rgba(255, 255, 255, .06);
       transition: background .25s, box-shadow .25s, border-color .25s;
     }
