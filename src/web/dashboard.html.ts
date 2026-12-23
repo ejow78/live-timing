@@ -406,14 +406,13 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
       pointer-events: none;
     }
 
-    /* Fluid Car Marker (GPU-only transform3d) */
+    /* Fluid Car Marker (60fps rAF GPU transform3d) */
     .car-marker {
       position: absolute;
       left: 0;
       top: 0;
       width: 0;
       height: 0;
-      transition: transform var(--car-trans) linear;
       will-change: transform;
       z-index: 20;
       pointer-events: none;
@@ -1055,31 +1054,48 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
       }
     }
 
-    // PERSISTENT DOM MARKERS FOR SILKY SMOOTH 60FPS TRACKING (GPU transform3d)
-    function setMarkerTransform(markerEl, pctX, pctY, overlayW, overlayH) {
-      if (overlayW > 0 && overlayH > 0) {
-        const pxX = (pctX / 100) * overlayW;
-        const pxY = (pctY / 100) * overlayH;
-        markerEl.style.transform = 'translate3d(' + pxX.toFixed(1) + 'px,' + pxY.toFixed(1) + 'px,0)';
+    // PERSISTENT DOM MARKERS WITH TRUE 60FPS REQUESTANIMATIONFRAME INTERPOLATION
+    let mapRafRunning = false;
+
+    function tickMapMarkers(nowPerf) {
+      if (displayedMarkersMap.size === 0) {
+        mapRafRunning = false;
+        return;
       }
+      const overlay = document.getElementById('map-markers-overlay');
+      if (overlay) {
+        const overlayW = overlay.clientWidth;
+        const overlayH = overlay.clientHeight;
+        if (overlayW > 0 && overlayH > 0) {
+          for (const markerEl of displayedMarkersMap.values()) {
+            const anim = markerEl._anim;
+            if (!anim) continue;
+            const t = anim.duration > 0 ? Math.min(1, Math.max(0, (nowPerf - anim.startTime) / anim.duration)) : 1;
+            anim.curX = anim.fromX + (anim.toX - anim.fromX) * t;
+            anim.curY = anim.fromY + (anim.toY - anim.fromY) * t;
+            const pxX = (anim.curX / 100) * overlayW;
+            const pxY = (anim.curY / 100) * overlayH;
+            markerEl.style.transform = 'translate3d(' + pxX.toFixed(1) + 'px,' + pxY.toFixed(1) + 'px,0)';
+          }
+        }
+      }
+      requestAnimationFrame(tickMapMarkers);
     }
 
-    const mapImgEl = document.getElementById('map-img');
-    if (mapImgEl) {
-      mapImgEl.addEventListener('load', () => {
-        if (currentState) renderSmoothMapMarkers(currentState.drivers || [], currentState.collisions || []);
-      });
+    function ensureMapRaf() {
+      if (!mapRafRunning && displayedMarkersMap.size > 0) {
+        mapRafRunning = true;
+        requestAnimationFrame(tickMapMarkers);
+      }
     }
-    addEventListener('resize', () => {
-      if (currentState) renderSmoothMapMarkers(currentState.drivers || [], currentState.collisions || []);
-    }, { passive: true });
 
     function renderSmoothMapMarkers(drivers, collisions) {
       const overlay = document.getElementById('map-markers-overlay');
       if (!overlay) return;
 
-      const overlayW = overlay.clientWidth;
-      const overlayH = overlay.clientHeight;
+      const nowPerf = performance.now();
+      const baseInterval = (currentState && currentState.realtimePosIntervalMs >= 100) ? currentState.realtimePosIntervalMs : 1000;
+      const interpDuration = Math.max(250, Math.min(1600, Math.round(baseInterval * 1.12)));
       const activeGuids = new Set();
 
       for (const d of drivers) {
@@ -1109,10 +1125,13 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
           \`;
           overlay.appendChild(markerEl);
           displayedMarkersMap.set(d.guid, markerEl);
-          setMarkerTransform(markerEl, pctX, pctY, overlayW, overlayH);
-          markerEl._lastX = pctX;
-          markerEl._lastY = pctY;
-          markerEl._lastW = overlayW;
+          markerEl._anim = {
+            fromX: pctX, fromY: pctY,
+            toX: pctX, toY: pctY,
+            curX: pctX, curY: pctY,
+            startTime: nowPerf,
+            duration: interpDuration,
+          };
           markerEl._lastPits = d.isInPits;
         } else {
           const posText = 'P' + d.position;
@@ -1152,24 +1171,29 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
             markerEl._lastColor = dotColor;
           }
 
-          // Anti-warp: Si el auto se teletransporta (entra/sale de pits o resetea a box), reposicionar instantáneo sin transición
-          const prevX = markerEl._lastX !== undefined ? markerEl._lastX : pctX;
-          const prevY = markerEl._lastY !== undefined ? markerEl._lastY : pctY;
-          const dist = Math.hypot(pctX - prevX, pctY - prevY);
+          const anim = markerEl._anim;
+          const dist = Math.hypot(pctX - anim.toX, pctY - anim.toY);
           const pitChanged = markerEl._lastPits !== undefined && markerEl._lastPits !== d.isInPits;
 
           if (dist > 25 || pitChanged) {
-            markerEl.style.transition = 'none';
-            setMarkerTransform(markerEl, pctX, pctY, overlayW, overlayH);
-            void markerEl.offsetHeight;
-            markerEl.style.transition = '';
-          } else if (pctX !== prevX || pctY !== prevY || markerEl._lastW !== overlayW) {
-            setMarkerTransform(markerEl, pctX, pctY, overlayW, overlayH);
+            // Anti-warp (teletransporte a boxes / reset)
+            anim.fromX = pctX;
+            anim.fromY = pctY;
+            anim.toX = pctX;
+            anim.toY = pctY;
+            anim.curX = pctX;
+            anim.curY = pctY;
+            anim.startTime = nowPerf;
+            anim.duration = 0;
+          } else if (pctX !== anim.toX || pctY !== anim.toY) {
+            anim.fromX = anim.curX;
+            anim.fromY = anim.curY;
+            anim.toX = pctX;
+            anim.toY = pctY;
+            anim.startTime = nowPerf;
+            anim.duration = interpDuration;
           }
 
-          markerEl._lastX = pctX;
-          markerEl._lastY = pctY;
-          markerEl._lastW = overlayW;
           markerEl._lastPits = d.isInPits;
         }
       }
@@ -1181,6 +1205,8 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
           displayedMarkersMap.delete(guid);
         }
       }
+
+      ensureMapRaf();
     }
 
     let currentSessionCategory = 'live'; // 'live' | 'practice' | 'qualifying' | 'race'
