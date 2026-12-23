@@ -698,7 +698,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
                   <th class="text-center w-9">Pos</th>
                   <th>Piloto</th>
                   <th class="text-right col-laps">Vtas</th>
-                  <th class="text-right">Mejor</th>
+                  <th class="text-right"><span class="px-2">Mejor</span></th>
                   <th class="text-right">Gap</th>
                   <th class="text-right col-int">Int</th>
                   <th class="text-right col-last">Última</th>
@@ -1527,13 +1527,13 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
           '</div>';
 
         // Mejor tiempo
-        let bestHtml = '<span class="text-lsa-mute2 font-mono text-xs">—</span>';
+        let bestHtml = '<span class="inline-block px-2 py-0.5 text-lsa-mute2 font-mono text-xs">—</span>';
         const bestFormatted = d.bestLapFormatted || d.bestLap;
         if (bestFormatted && bestFormatted !== '—' && bestFormatted !== 'Sin tiempo') {
           if (isSessionBestLap) {
-            bestHtml = '<span class="px-2 py-0.5 rounded-lg bg-[#A24BFF]/20 text-[#C9A2FF] font-display font-semibold text-xs sm:text-sm">' + escapeHtml(bestFormatted) + '</span>';
+            bestHtml = '<span class="inline-block px-2 py-0.5 rounded-lg bg-[#A24BFF]/20 text-[#C9A2FF] font-display font-semibold text-xs sm:text-sm">' + escapeHtml(bestFormatted) + '</span>';
           } else {
-            bestHtml = '<span class="font-display font-semibold text-xs sm:text-sm text-[#4ADE80]">' + escapeHtml(bestFormatted) + '</span>';
+            bestHtml = '<span class="inline-block px-2 py-0.5 font-display font-semibold text-xs sm:text-sm text-[#4ADE80]">' + escapeHtml(bestFormatted) + '</span>';
           }
         }
 
@@ -2174,7 +2174,7 @@ export const ACC_COMING_SOON_HTML = `<!DOCTYPE html>
                   <th>Piloto</th>
                   <th class="text-right">Vel</th>
                   <th class="text-right">Actual</th>
-                  <th class="text-right">Mejor</th>
+                  <th class="text-right"><span class="px-2">Mejor</span></th>
                   <th class="text-right hidden md:table-cell">S1</th>
                   <th class="text-right hidden md:table-cell">S2</th>
                   <th class="text-right hidden md:table-cell">S3</th>
@@ -2219,7 +2219,7 @@ export const ACC_COMING_SOON_HTML = `<!DOCTYPE html>
                   <th>Piloto</th>
                   <th>Auto</th>
                   <th class="text-right">Vueltas</th>
-                  <th class="text-right">Mejor</th>
+                  <th class="text-right"><span class="px-2">Mejor</span></th>
                   <th class="text-right hidden md:table-cell">S1 / S2 / S3</th>
                   <th class="text-right">Gap</th>
                   <th class="text-right">Vál/Inv</th>
