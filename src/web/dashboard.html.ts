@@ -467,7 +467,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
     }
 
     @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after {
+      *:not(.car-marker), *::before, *::after {
         animation-duration: .01ms !important;
         animation-iteration-count: 1 !important;
         transition-duration: .01ms !important;
@@ -1158,7 +1158,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
           const dist = Math.hypot(pctX - prevX, pctY - prevY);
           const pitChanged = markerEl._lastPits !== undefined && markerEl._lastPits !== d.isInPits;
 
-          if (dist > 18 || pitChanged) {
+          if (dist > 25 || pitChanged) {
             markerEl.style.transition = 'none';
             setMarkerTransform(markerEl, pctX, pctY, overlayW, overlayH);
             void markerEl.offsetHeight;
@@ -2034,7 +2034,7 @@ export const ACC_COMING_SOON_HTML = `<!DOCTYPE html>
     .tt tbody tr:hover td { background: rgba(199, 203, 209, .045); }
 
     @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after {
+      *:not(.car-marker), *::before, *::after {
         animation-duration: .01ms !important;
         animation-iteration-count: 1 !important;
         transition-duration: .01ms !important;
