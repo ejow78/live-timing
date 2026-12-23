@@ -290,12 +290,12 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
       border-collapse: separate;
       border-spacing: 0;
       font: 400 14px var(--body);
+      text-align: left;
     }
     .tt th {
       position: sticky;
       top: 0;
       z-index: 2;
-      text-align: left;
       font: 600 11.5px var(--body);
       color: var(--mute-2);
       padding: 9px 6px;
@@ -2042,9 +2042,8 @@ export const ACC_COMING_SOON_HTML = `<!DOCTYPE html>
     }
     .soc-btn:hover { color: #fff; border-color: var(--silver); transform: scale(1.06); }
 
-    .tt { width: 100%; border-collapse: separate; border-spacing: 0; font: 400 13.5px var(--body); }
+    .tt { width: 100%; border-collapse: separate; border-spacing: 0; font: 400 13.5px var(--body); text-align: left; }
     .tt th {
-      text-align: left;
       font: 600 11.5px var(--body);
       color: var(--mute-2);
       padding: 9px 8px;
